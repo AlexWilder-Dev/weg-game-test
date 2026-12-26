@@ -12,17 +12,20 @@ import { Flock, Hint, KIND, Particles, Pearl, Rings } from './fx.js';
 import { Foes } from './foes.js';
 import { Director } from './director.js';
 import { Gates } from './gates.js';
+import { Finale } from './finale.js';
+import { BOSSES } from './bosses/index.js';
 
 const rnd = makeRng(31337);
 export const LEN0 = 62, LEN_MIN = 30, LEN_MAX = 112;
 const CRUISE = 44;
+const RING = { r: 12.3, y: 7.4, w: 0.96, len: 71, lag: 0.17 }; // the circle she draws on the title page
 const NOPE = () => {};
 const STUB = new Proxy({}, { get: () => NOPE });
 
 export class Game {
   constructor({ canvas, tier, ui, audio, input }) {
     this.tier = tier; this.ui = ui || STUB; this.audio = audio || STUB; this.input = input;
-    this.pipe = new Pipeline(canvas); this.pipe.samples = tier.msaa; this.pipe.shafts = tier.shafts;
+    this.splat = this.white = 0; this.pipe = new Pipeline(canvas); this.pipe.samples = tier.msaa; this.pipe.shafts = tier.shafts;
     this.scene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(62, 1.6, 0.6, 3600); this.cam.matrixAutoUpdate = false;
     this.world = new World(this.scene, tier);
@@ -48,23 +51,27 @@ export class Game {
   }
 
   freshRun() { Object.assign(this, { score: 0, chain: 0, chainT: 0, flow: 0, flowFloor: 0, flowS: 0, meter: 0.6, still: 0, dashT: 0, dashCd: 0, inv: 0, bestRound: 0, bestCount: 0, freedN: 0, circles: 0, falls: 0, bestPoly: null }); this.gallery = []; }
-  get playing() { return this.mode === 'play' && !this.dead; }
+  get playing() { return (this.mode === 'play' || this.mode === 'finale') && !this.dead; }
+  get held() { return !!this.fin && this.fin.stage !== 'ask'; } // the last ring flies itself
   get dashing() { return this.dashT > 0; }
   get aggro() { return [0.62, 1, 1.35][this.opts.mercy] ?? 1; }
   get shotSpeed() { return [0.82, 1, 1.18][this.opts.mercy] ?? 1; }
 
   // ---------------------------------------------------------------- lifecycle
   title() {
-    this.mode = 'title'; this.dead = false; this.freshRun(); this.foes.clear(); this.gates.clear(); this.flock.clear(); this.boss?.dispose(); this.boss = null; this.clearFlood();
-    this.world.quiet = 1; this.world.path.reset(new THREE.Vector3(0, 34, 0), 0); this.s = 0; this.world.setSeason(0, 0); this.storm = this.stormT = this.eclipse = this.eclipseT = 0;
-    this.speed = this.speedT = 11; this.reveal = -0.1; this.fade = this.fadeT = 1; this.camDT = 34; this.dragon.wave = 0.35; this.dragon.len = this.dragon.lenTarget = 66;
-    this.dragon.reset(0, 13, 0); this.stroke.reset(); this.dragon.setU('uFade', 1);
+    this.mode = 'title'; this.dead = false; this.freshRun(); this.foes.clear(); this.gates.clear(); this.flock.clear(); this.fin?.dispose(); this.fin = null; this.auto = null; this.camDT = 34; this.turning = null; this.boss?.dispose(); this.boss = null; this.prepare(0); this.clearFlood();
+    this.world.quiet = 1; this.world.straight = true; this.world.path.reset(new THREE.Vector3(0, 34, 0), 0); this.s = 0; this.world.setSeason(0, 0); this.storm = this.stormT = this.eclipse = this.eclipseT = 0;
+    this.speed = this.speedT = 11; this.reveal = -0.1; this.fade = this.fadeT = 1; this.camDT = 34; this.dragon.wave = 0.35; this.dragon.len = this.dragon.lenTarget = RING.len; this.ta = 2.2; this.dragon.prime((d) => { const a = this.ta - RING.lag - d / RING.r; return [Math.cos(a) * RING.r, RING.y + Math.sin(a) * RING.r, d * 0.05]; }); this.stroke.reset(); this.dragon.setU('uFade', 1);
   }
   start(act = 0) {
     this.freshRun(); this.mode = 'play'; this.dead = false; this.dragon.wave = 1; this.dragon.lenTarget = LEN0; this.speedT = CRUISE; this.px = this.dragon.pos.x; this.py = this.dragon.pos.y; this.stroke.reset();
     this.world.quiet = 0.5; this.foes.clear(); this.gates.clear();
-    if (act === 0) { this.world.path.replan(this.s + 700); this.enter(0); } else this.turn(act, true);
+    this.world.straight = false; if (act === 0) { this.world.reroute(this.s, this.s + 640); this.enter(0); } else this.turn(act, true);
   }
+  // Build the coming guardian while the page is blank, so nothing stutters later.
+  prepare(i) { if (this.next && this.next.act !== i) { this.next.dispose(); this.next = null; } if (!this.next && BOSSES[i]) { this.next = new BOSSES[i](this); this.next.group.visible = false; } this.warm = true; }
+  end() { this.fin = new Finale(this); }
+  normal(L) { return normal(L); }
   enter(i) { this.act = i; this.flow = this.flowFloor = 0; this.ui.card(SEASONS[i], i); this.audio.season(i); this.director.begin(i); }
 
   // Turn to a new sheet: blank paper, new land, ink bleeding back in.
@@ -72,10 +79,10 @@ export class Game {
     this.turning = { i, t: 0, at: quick ? 0.35 : 0.8, done: false }; this.fadeT = 0; this.audio.cue('turn');
   }
   land(i) {
-    this.boss?.dispose(); this.boss = null; this.foes.clear(); this.gates.clear(); this.clearFlood(); this.world.quiet = 1;
+    this.boss?.dispose(); this.boss = null; this.prepare(i); this.foes.clear(); this.gates.clear(); this.clearFlood(); this.world.quiet = 1;
     this.stormT = this.storm = this.eclipseT = this.eclipse = 0; P.uStorm.value = P.uEclipse.value = 0;
     // Straighten the rail so every season opens on its own sun.
-    const o = this.world.path.pos(this.s), S = SEASONS[i]; this.world.season = S; this.world.index = i; this.world.path.reset(new THREE.Vector3(o.x, S.alt + 4, o.z), 0); this.s = 0;
+    const o = this.world.path.pos(this.s), S = SEASONS[i]; this.world.straight = false; this.world.season = S; this.world.index = i; this.world.path.reset(new THREE.Vector3(o.x, S.alt + 4, o.z), 0); this.s = 0;
     this.world.setSeason(i, 0); this.reveal = -0.15; this.fadeT = 1; this.speedT = CRUISE; this.dragon.lenTarget = Math.max(LEN0, this.dragon.lenTarget); this.enter(i); this.world.quiet = 0.6; this.portal = null;
   }
   clearFlood() { for (const b of this.blooms) { b.r = b.to = b.front = 0; b.v.w = 0; } U.uFront.value.fill(0); this.flow = this.flowS = 0; U.uSkyFlood.value.w = 0; }
@@ -115,7 +122,7 @@ export class Game {
     this.follow(real);
     this.circle();
     if (this.dashT > 0) { this.dashT -= real; if (rnd() < 0.8) this.wake(); } this.dashCd = Math.max(0, this.dashCd - real); this.inv = Math.max(0, this.inv - dt);
-    this.foes.update(dt); this.gates.update(dt); this.boss?.update(dt);
+    this.foes.update(dt); this.gates.update(dt); this.boss?.update(dt); this.fin?.update(dt, real * frz * slow);
     if (this.mode === 'play' && !this.dead && !this.turning) this.director.update(dt);
     this.rings.update(real); this.flood(dt); this.weather(real);
     if (this.chainT > 0) { this.chainT -= dt; if (this.chainT <= 0 && this.chain > 1) { this.chain = 0; this.ui.chain(0); } }
@@ -123,15 +130,16 @@ export class Game {
     if (this.dead) { this.deadT += real; if (this.deadT > 2.1) this.rise(); }
     if (this.turning) { const T = this.turning; T.t += real; if (!T.done && T.t > T.at + 0.45) { T.done = true; this.land(T.i); this.turning = null; } }
     this.fade = damp(this.fade, this.fadeT, this.fadeT < 0.5 ? 6.5 : 2.4, real); this.reveal = Math.min(1.4, this.reveal + real * 0.42);
+    this.splat = Math.max(0, (this.splat || 0) - real * 0.75); this.white = Math.max(0, (this.white || 0) - real * 0.62);
     this.audio.mood?.(this);
-    if (this.dragon.lenTarget < LEN_MIN && this.playing) this.fell();
+    if (this.dragon.lenTarget < LEN_MIN && this.playing && !this.fin) this.fell();
   }
 
   steer(real, me) {
     const I = this.input, d = this.dragon;
     if (this.mode === 'title') { // She draws the circle while she waits.
-      const w = 1.02, a = this.real * w + 1.2, r = 10.9; this.px = Math.cos(a) * r; this.py = 2.4 + Math.sin(a) * r; d.lenTarget = 65.5;
-      d.step(me, this.px, this.py, 0, { k: 9, drift: 0.55 }); this.pearl.group.position.set(Math.cos(a + 0.62) * r, 2.4 + Math.sin(a + 0.62) * r, 0); return;
+      const r = RING.r, a = (this.ta += real * RING.w); this.px = Math.cos(a) * r * 1.012; this.py = RING.y + Math.sin(a) * r * 1.012; d.lenTarget = RING.len;
+      d.step(me, this.px, this.py, 0, { k: 9, drift: 0.62 }); this.pearl.group.position.set(Math.cos(a + 0.36) * r, RING.y + Math.sin(a + 0.36) * r, 0); return;
     }
     if (this.auto) { const t = this.auto(real); this.px = t[0]; this.py = t[1]; } else if (I) {
       if (I.mode === 'mouse') { const t = this.unproject(I.nx, I.ny); this.px = t.x; this.py = t.y; } else if (I.mode === 'touch') { const u = (2 * this.by * 1.55) / this.pipe.cssH; this.px += I.dx * u * 1.25; this.py -= I.dy * u * 1.25; } else {
@@ -141,9 +149,9 @@ export class Game {
       I.dx = I.dy = 0;
       if (I.take('dash') && this.playing) this.dash();
     }
-    this.px = clamp(this.px, -this.bx, this.bx); this.py = clamp(this.py, -this.by, this.by + 1.5);
+    if (!this.held) { this.px = clamp(this.px, -this.bx, this.bx); this.py = clamp(this.py, -this.by, this.by + 1.5); }
     const z = this.dashing;
-    d.step(me, this.px, this.py, 0, z ? { k: 17, vmax: 170 } : { k: 9.2, vmax: 84 });
+    d.step(me, this.px, this.py, 0, z ? { k: 17, vmax: 170 } : { k: 9.2, vmax: 84, drift: this.held ? 0.7 : null });
     this.pearl.group.position.set(damp(this.pearl.group.position.x, this.px, 40, real), damp(this.pearl.group.position.y, this.py, 40, real), 0.6);
   }
   unproject(nx, ny) {
@@ -152,8 +160,8 @@ export class Game {
   }
 
   follow(real) {
-    const p = this.dragon.pos, c = this.camL, title = this.mode === 'title', k = title ? 0 : 1;
-    this.camD = damp(this.camD, this.camDT * (this.pipe.cssW < this.pipe.cssH * 0.8 ? 1.22 : 1), 1.6, real);
+    const p = this.held ? this.fin.sun : this.dragon.pos, c = this.camL, title = this.mode === 'title', k = title ? 0 : 1;
+    const asp = this.pipe.cssW / this.pipe.cssH, fit = title ? Math.max(34, 15.8 / (Math.tan((this.fov * Math.PI) / 360) * asp)) : this.camDT * (asp < 0.8 ? 1.22 : 1); this.camD = damp(this.camD, fit, title && this.real < 0.5 ? 60 : 1.6, real);
     c.x = damp(c.x, p.x * 0.3 * k, 4.2, real); c.y = damp(c.y, 3.6 + (p.y * 0.27 - 0.4) * k, 4.2, real); c.z = this.camD - (title ? 0 : 0);
     // Look a little way into the turn.
     this.world.path.pos(this.s + 130, _v).applyMatrix4(_m.copy(this.rail.matrix).invert());
@@ -164,8 +172,10 @@ export class Game {
     const sh = this.shake * this.shake * 1.5 * this.opts.shake, t = this.real * 31; this.eye.set(c.x + Math.sin(t * 1.1) * sh, c.y + Math.sin(t * 1.37 + 2) * sh, c.z);
     _m2.lookAt(this.eye, _w.set(this.look.x, this.look.y, -58), _u.set(Math.sin(this.roll), Math.cos(this.roll), 0)); _m2.setPosition(this.eye);
     this.cam.matrix.multiplyMatrices(this.rail.matrix, _m2); this.cam.position.setFromMatrixPosition(this.cam.matrix);
+    // On the title page the picture sits to one side of the lettering.
+    const wide = this.pipe.cssW > this.pipe.cssH * 1.12; this.ox = damp(this.ox ?? 0, title && wide ? 0.2 : 0, title ? 9 : 1.5, real); this.oy = damp(this.oy ?? 0, title && !wide ? 0.2 : 0, title ? 9 : 1.5, real);
     const fov = this.fov + this.kick + (this.pulseFov || 0); this.pulseFov = damp(this.pulseFov || 0, 0, 5, real);
-    if (Math.abs(this.cam.fov - fov) > 0.01) { this.cam.fov = fov; this.cam.updateProjectionMatrix(); }
+    if (Math.abs(this.cam.fov - fov) > 0.01 || Math.abs(this.ox - (this.oxL ?? 9)) + Math.abs(this.oy - (this.oyL ?? 9)) > 1e-4) { this.cam.fov = fov; this.oxL = this.ox; this.oyL = this.oy; if (this.ox + this.oy > 1e-3) this.cam.setViewOffset(1000, 1000, -this.ox * 1000, this.oy * 1000, 1000, 1000); else this.cam.clearViewOffset(); this.cam.aspect = this.pipe.cssW / this.pipe.cssH; this.cam.updateProjectionMatrix(); }
     this.cam.updateMatrixWorld(true);
   }
 
@@ -174,13 +184,13 @@ export class Game {
     const d = this.dragon; if (this.mode === 'title' || this.dead) { this.hint.show(0, this.real); return; }
     const L = this.stroke.update(d.c, RINGS, d.ds, d.len, this.eye, d.moved);
     for (const f of this.foes.list) f.hl = 0; if (this.boss) for (const n of this.boss.nodes) n.hl = 0;
-    if (L) this.close(L);
+    if (L) this.fin ? this.fin.closed(L) : this.close(L);
     const pv = this.stroke.preview;
     if (pv && this.playing) {
       const hits = this.gather(pv.poly).foes.filter((h) => h.f.type !== 'thorn'), k = 1 - pv.gap / 15; for (const h of hits) h.f.hl = k; for (const n of this.gather(pv.poly).nodes) n.hl = k;
       this.dragon.jawT = pv.gap < 7 ? 1 : 0.15; if (hits.length || pv.gap < 9) { this.hint.line(this.stroke.q[0], this.stroke.q[1], pv.tx, pv.ty); this.hint.show(k * 0.9, 1 / 60); } else this.hint.show(0, 1 / 60);
     } else { this.dragon.jawT = this.dashing ? 1 : 0; if (!this.guide) this.hint.show(0, 1 / 60); }
-    if (this.guide && !this.guide.f.caught && !this.guide.f.dead && !pv) { const g = this.guide, [x, y, z] = [g.f.x, g.f.y, g.f.z], q = project(x, y, z, this.eye); this.hint.circle(q[0], q[1], 7.5, this.real * 1.6, 0.82); this.hint.show(0.8, 1 / 60); }
+    if (this.guide && !pv) { const g = this.guide; if (g.f) { if (!g.f.caught && !g.f.dead) { const q = project(g.f.x, g.f.y, g.f.z, this.eye); this.hint.circle(q[0], q[1], 7.5, this.real * 1.6, 0.82); this.hint.show(0.8, 1 / 60); } else this.hint.show(0, 1 / 60); } else { this.hint.circle(g.x, g.y, g.r, this.real * 0.9, 0.9); this.hint.show(0.95, 1 / 60); } }
   }
   gather(poly) {
     const e = this.eye, foes = [], shots = [], nodes = [];
@@ -243,7 +253,7 @@ export class Game {
   wake() { const f = this.dragon.at(rnd() * 14); for (let i = 0; i < 2; i++) this.particles.put(KIND.spark, f.x + rnd.range(-1, 1), f.y + rnd.range(-1, 1), f.z, rnd.range(-4, 4), rnd.range(-4, 4), rnd.range(6, 24), rnd.range(0.25, 0.6), rnd.range(0.5, 1.2), [1.5, 0.62, 0.18], { drag: 1 }); }
 
   hurt(x, y, by, dmg = 13) {
-    if (this.inv > 0 || !this.playing) return false;
+    if (this.inv > 0 || !this.playing || this.fin) return false;
     const k = [0.55, 1, 1.35][this.opts.mercy] ?? 1; this.inv = 1.7; this.dragon.lenTarget -= dmg * k; this.flow = Math.max(this.flowFloor, this.flow - 0.13); this.chain = 0; this.splat = 1; this.shake = 1; this.stop = 0.07;
     this.audio.cue('hurt'); this.flock.scatter(0.55); this.ui.chain(0); this.ui.hurt?.(); this.dragon.fire(-1.1);
     const p = this.dragon.pos; for (let i = 0; i < 26; i++) this.particles.put(KIND.ink, p.x, p.y, p.z, rnd.range(-28, 28), rnd.range(-24, 28), rnd.range(-6, 24), rnd.range(0.5, 1.2), rnd.range(0.5, 1.9), [0, 0, 0], { drag: 1.8, grav: 16 });
@@ -257,7 +267,7 @@ export class Game {
   }
   flood(dt) {
     for (let i = 0; i < BLOOMS; i++) { const b = this.blooms[i]; if (b.to <= 0) continue; b.r = damp(b.r, b.to, 1.5, dt); b.v.w = b.r; b.front = Math.max(0, b.front - dt * 0.75); U.uFront.value[i] = b.front * b.front; }
-    if (this.playing && !this.boss?.done) this.flow = Math.max(this.flowFloor, this.flow - dt * 0.0085);
+    if (this.playing && !this.boss?.done && !this.fin) this.flow = Math.max(this.flowFloor, this.flow - dt * 0.0085);
     this.flowS = damp(this.flowS, this.flow, 1.3, dt); U.uFlow.value = this.flowS * 1.18; U.uSkyFlood.value.w = damp(U.uSkyFlood.value.w, this.flowS < 0.02 ? 0 : 0.1 + this.flowS * 1.08, 1.2, dt);
   }
   weather(real) {
@@ -276,12 +286,12 @@ export class Game {
   draw(real) {
     const f = this.pipe.fx, S = SEASONS[this.world.index];
     this.world.update(this.s, this.dt || 0, this.cam.position);
-    this.dragon.skin(this.eye); this.flock.update(this.dt || 0, this.dragon, this.time); this.foes.draw(); this.boss?.draw(this.eye); this.gates.draw(); this.particles.flush();
+    this.dragon.skin(this.eye); this.flock.update(this.dt || 0, this.dragon, this.time); this.foes.draw(); this.boss?.draw(this.eye); this.fin?.draw(this.eye); if (this.warm) { this.warm = false; this.pipe.renderer.compile(this.scene, this.cam); } this.gates.draw(); this.particles.flush();
     const vis = this.inv > 0 && !this.dashing && this.inv < 1.65 ? 0.62 + 0.38 * Math.sin(this.real * 34) : 1; this.dragon.setU('uFade', this.dead ? Math.max(0, 1 - this.deadT * 1.1) : vis); this.dragon.setU('uHurt', Math.max(0, this.inv - 1.45) * 2.4);
     this.pearl.u.uMeter.value = this.meter; this.pearl.u.uStill.value = this.still; this.pearl.u.uK.value = damp(this.pearl.u.uK.value, this.dead ? 0 : 1, 6, real);
     U.uReveal.value = clamp(this.reveal, 0, 1.4);
-    this.splat = Math.max(0, (this.splat || 0) - real * 0.75); f.splat = this.splat * 0.72; f.fadeIn = this.fade; f.still = this.still; f.rush = damp(f.rush, this.dashing ? 1 : (this.speed - 60) * 0.012 > 0 ? (this.speed - 60) * 0.012 : 0, 8, real);
-    f.shaftK = this.flowS * (S.night ? 0.25 : 0.55); f.bloomK = S.night ? 0.95 : 0.78; f.flash = Math.max(0, this.bolt - 0.72) * 0.5; f.gray = this.dead ? 0.6 : 0; f.vig = lerp(0.5, 0.85, this.still);
+    f.splat = this.splat * 0.72; f.fadeIn = this.fade; f.still = this.still; f.rush = damp(f.rush, this.dashing ? 1 : (this.speed - 60) * 0.012 > 0 ? (this.speed - 60) * 0.012 : 0, 8, real);
+    f.shaftK = this.flowS * (S.night ? 0.25 : 0.55); f.bloomK = S.night ? 0.95 : 0.78; f.flash = Math.max(Math.max(0, this.bolt - 0.72) * 0.5, this.white * this.white); f.gray = this.dead ? 0.6 : 0; f.vig = lerp(0.5, 0.85, this.still);
     this.pipe.render(this.scene, this.cam);
   }
 }

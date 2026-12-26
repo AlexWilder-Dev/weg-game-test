@@ -379,6 +379,23 @@ export function bridgeGeo() {
   return b.build();
 }
 
+// A moon bridge wide enough for a dragon. Two units long, rise .42.
+export function moonBridgeGeo() {
+  const b = new Builder(), N = 44, f = (u) => 0.42 * (1 - u * u) - 0.03;
+  for (let i = 0; i < N; i++) {
+    const u0 = (i / N) * 2 - 1, u1 = ((i + 1) / N) * 2 - 1, y0 = f(u0), y1 = f(u1), a = Math.atan2(y1 - y0, u1 - u0), L = Math.hypot(u1 - u0, y1 - y0) * 1.04, x = (u0 + u1) / 2, y = (y0 + y1) / 2;
+    b.at(x, y, 0, 0, 0, a).box(L, 0.016, 0.13, WOOD, 0.8).pop();
+    for (const s of [-1, 1]) {
+      b.at(x, y - 0.014, s * 0.05, 0, 0, a).box(L, 0.02, 0.012, VERMILION, 0.72).pop();
+      b.at(x, y + 0.036, s * 0.064, 0, 0, a).box(L, 0.006, 0.007, VERMILION, 0.7).pop();
+      b.at(x, y + 0.021, s * 0.064, 0, 0, a).box(L, 0.004, 0.004, VERMILION, 0.7).pop();
+      if (i % 2 === 0) { b.at(u0, y0 + 0.022, s * 0.064).box(0.006, 0.042, 0.008, VERMILION, 0.7).pop(); if (i % 6 === 0) b.at(u0, y0 + 0.052, s * 0.064).cyl(0.0015, 0.007, 0.018, GOLD, 0.8, 6).pop(); }
+    }
+  }
+  for (const u of [0.42, 0.6, 0.76, 0.9]) for (const e of [-1, 1]) { const h = f(u); for (const s of [-1, 1]) b.at(u * e, h / 2 - 0.03, s * 0.045).cyl(0.0085, 0.011, h + 0.06, VERMILION, 0.72, 8).pop(); b.at(u * e, h * 0.62, 0).box(0.008, 0.012, 0.12, VERMILION, 0.72).pop(); }
+  return b.build();
+}
+
 export function reedGeo(seed) {
   const r = makeRng(seed), pos = [], nor = [], card = [], idx = [];
   for (let i = 0; i < 16; i++) {

@@ -55,8 +55,8 @@ export class Shadow extends Boss {
       if (this.a > TAU * 0.97) this.shut();
     }
     if (this.mode === 'free') { const q = this.ft; this.a += dt * lerp(1.2, 1.9, smooth(0, 3, q)); const R = 10; this.tx = Math.cos(this.a) * R + h.x * 0.25; this.ty = 3 + Math.sin(this.a) * R + h.y * 0.25; tz = -7; k = 7; vm = 40; if (rnd() < 0.7) { const o = this.arc(rnd()); g.particles.put(KIND.spark, o.x, o.y, o.z, rnd.range(-3, 3), rnd.range(-2, 5), 5, rnd.range(0.6, 1.4), rnd.range(0.5, 1.2), [1.6, 1.3, 0.7], { drag: 1 }); } }
-    if (this.fin) { this.tx = this.fin[0]; this.ty = this.fin[1]; tz = this.fin[2] ?? -7; k = 7; vm = 60; }
-    d.step(dt, this.tx, this.ty, tz, { k, vmax: vm, drift: 7 }); d.skin(g.eye);
+    if (this.fin) { this.tx = this.fin[0]; this.ty = this.fin[1]; tz = this.fin[2] ?? -7; k = this.fin[3] ? 9.2 : 7; vm = 60; }
+    d.step(dt, this.tx, this.ty, tz, { k, vmax: vm, drift: this.fin?.[3] ? 0.7 : 7 }); d.skin(g.eye);
   }
   // The circle shuts. Anything still inside is painted over.
   shut() {

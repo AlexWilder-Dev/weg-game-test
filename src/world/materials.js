@@ -241,7 +241,7 @@ void main(){
   float sd = length(sp);
   float tex = texture(tNoise, sp * .19 + .5).b * .6 + texture(tNoise, sp * .33).g * .4;
   float edgeN = texture(tNoise, vec2(atan(sp.y, sp.x) * .16, .3)).r;
-  float disc = smoothstep(1., .965, sd + (edgeN - .5) * .05) * front;
+  float disc = smoothstep(1., .965, sd + (edgeN - .5) * .05) * front * mix(smoothstep(-.03, .085, dir.y + (tex - .5) * .05), 1., uNight);
   float dry = smoothstep(.12, .42, tex + (1. - sd) * .35);
   ink = mix(ink, uSunInk, disc * mix(.8, 1., dry) * mix(.93, 1., uNight));
   if (uNight > .01) { float cr = texture(tNoise, sp * .11 + .2).r; ink = mix(ink, uSunInk * mix(.72, 1., smoothstep(.35, .6, cr)), disc * uNight); }

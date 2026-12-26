@@ -10,8 +10,9 @@ export class Boss {
     this.nodes = []; this.mats = []; this.t = 0; this.pt = 0; this.phase = -1; this.paint = 0; this.paintT = 0; this.flash = 0; this.ft = 0;
     this.mode = 'enter'; this.done = false; this.gone = false; this.co = null; this.w = 0; this.wt = 0; this.warns = [];
     for (let i = 0; i < 3; i++) { const h = new Hint(g.rail); h.u.uC = h.mesh.material.uniforms.uC = { value: new THREE.Vector3(1.75, 0.24, 0.1) }; this.warns.push(h); }
-    this.build(); g.ui.boss?.(info, this);
+    this.build();
   }
+  wake() { this.group.visible = true; this.g.ui.boss?.(this.info, this); return this; }
   own(...ms) { this.mats.push(...ms); return ms[0]; }
   setU(k, v) { for (const m of this.mats) if (m.uniforms[k]) m.uniforms[k].value = v; }
   get slack() { return 1 / this.g.aggro; }

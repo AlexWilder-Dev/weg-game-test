@@ -1,9 +1,10 @@
 // A patient hand: flies circles round whatever is nearest to being encircled.
-// Used by the headless playtest, and as the attract-mode pilot.
+// Used by the headless playtest. skill 1 never errs; 0.5 is slower to notice,
+// slower to turn, wobbles, and dodges about half of what it should.
 import { project } from '../src/game/stroke.js';
 
 export function bot(g, skill = 1) {
-  let a = 0, c = null, hold = 0;
+  let a = 0, c = null, hold = 0, tired = 0, wob = 0; const s1 = skill >= 1;
   const targets = () => {
     const out = [], e = g.eye;
     for (const f of g.foes.list) if (!f.caught && f.g.t > 0.4 && f.z > -110 && f.z < 4 && f.type !== 'thorn' && f.state !== 'dive') { const [x, y, k] = project(f.x, f.y, f.z, e); out.push({ x, y, r: f.r * k, w: 1 }); }
@@ -12,7 +13,7 @@ export function bot(g, skill = 1) {
   };
   return (dt) => {
     const T = targets(), h = g.dragon.pos;
-    hold -= dt;
+    hold -= dt; tired -= dt; wob += dt;
     if (T.length && (!c || hold <= 0)) {
       // Seed on the nearest, then grow the group while one circle can still hold it.
       const max = Math.min(g.by * 0.82, (g.dragon.len * 0.86) / 6.283);
@@ -26,14 +27,14 @@ export function bot(g, skill = 1) {
         const v = m.reduce((q, t) => q + t.w, 0) - Math.hypot(x - h.x, y - h.y) * 0.03; if (!best || v > best.v) best = { v, x, y, r };
       }
       if (!c || Math.hypot(best.x - c.x, best.y - c.y) > 5) a = Math.atan2(h.y - best.y, h.x - best.x);
-      c = best; hold = 0.22;
+      if (s1 || !c || tired <= 0) { c = best; tired = 0.55; } hold = s1 ? 0.22 : 0.3;
     }
     if (!T.length) c = null;
     if (g.input) { /* bot owns the stick */ }
     // Sidestep what is about to land.
-    if (skill > 0.5) for (const s of g.foes.shots) if (s.kind === 0 && !s.caught && s.z > -14 && s.z < 1 && Math.hypot(s.x - h.x, s.y - h.y) < 3.4 && g.dashCd <= 0) { g.dash(); break; }
+    if (s1 || Math.sin(wob * 1.7) > 1 - skill * 2) for (const s of g.foes.shots) if (s.kind === 0 && !s.caught && s.z > -14 && s.z < 1 && Math.hypot(s.x - h.x, s.y - h.y) < 3.4 && g.dashCd <= 0) { g.dash(); break; }
     if (!c) { const n = g.gates.list.find((q) => !q.done); a += dt * 2.2; return n ? [n.x, n.y] : [Math.cos(a) * 9, Math.sin(a * 1.3) * 6]; }
-    const w = Math.min(7.4, 58 / c.r); a += w * dt;
-    return [c.x + Math.cos(a) * c.r * 1.16, c.y + Math.sin(a) * c.r * 1.16];
+    const w = s1 ? Math.min(7.4, 58 / c.r) : Math.min(5.2, 42 / c.r); a += w * dt; const e = s1 ? 1.16 : 1.2 + 0.16 * Math.sin(wob * 2.3) + 0.1 * Math.sin(a * 2 + wob);
+    return [c.x + Math.cos(a) * c.r * e, c.y + Math.sin(a) * c.r * e * (s1 ? 1 : 0.92)];
   };
 }

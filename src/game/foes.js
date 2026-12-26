@@ -115,7 +115,7 @@ void main(){
     float core = smoothstep(.44, .34, r); float ray = pow(abs(cos(a * 2. + uTime * 1.5)), 18.) * smoothstep(1., .2, r); c = mix(vec3(1.6, 1.05, .3), vec3(2., 1.85, 1.4), core); al = max(core, exp(-r * 4.2) * .9 + ray * .6); al *= smoothstep(1., .8, r);
   } else if (b.x < 2.5) { // strokes still needed
     float n = b.y; float seg = fract((a / 6.2831853 + .25 + uTime * .06) * n); float on = smoothstep(.0, .05, seg - .07) * smoothstep(.0, .05, .93 - seg);
-    float w = texture(tNoise, vec2(a * .5, r)).b; al = smoothstep(.1, .05, abs(r - .86) - .012 + (w - .5) * .05) * on; c = mix(vec3(.88, .16, .08), vec3(1.7, 1.25, .5), b.z);
+    float w = texture(tNoise, vec2(a * .5, r)).b; al = smoothstep(.062, .034, abs(r - .88) - .008 + (w - .5) * .04) * on; c = mix(vec3(.88, .16, .08), vec3(1.7, 1.25, .5), b.z);
   } else if (b.x < 3.5) { // about to dive
     float p = b.y; float rr = mix(1., .42, p); al = smoothstep(.06, .02, abs(r - rr)) * p; c = vec3(1.5, .25, .1);
   } else { // soft glow

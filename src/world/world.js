@@ -5,7 +5,7 @@ import { TAU, clamp, fbm3, lerp, makeRng, noise3, smooth } from '../core/util.js
 import { Path } from './path.js';
 import { SEASONS } from './seasons.js';
 import { P, propMaterial, rockMaterial, skyMaterial, treeMaterial, waterMaterial } from './materials.js';
-import { anchors, boatGeo, bridgeGeo, lanternGeo, leafAtlas, pagodaGeo, pavilionGeo, peakGeo, reedGeo, stoneLanternGeo, toriiGeo, treeGeo } from './geo.js';
+import { anchors, boatGeo, moonBridgeGeo, lanternGeo, leafAtlas, pagodaGeo, pavilionGeo, peakGeo, reedGeo, stoneLanternGeo, toriiGeo, treeGeo } from './geo.js';
 import { Drift, Falls } from './weather.js';
 
 export const CHUNK = 150;
@@ -98,10 +98,10 @@ export class World {
     this.props = {
       torii: new Pool(this.root, torii, prop, 40, true), pagoda: new Pool(this.root, pagodaGeo(5), prop, 16, true),
       pavilion: new Pool(this.root, pavilionGeo(), prop, 20, true), boat: new Pool(this.root, boatGeo(), prop, 30, true),
-      stone: new Pool(this.root, stoneLanternGeo(), prop, 60, true), bridge: new Pool(this.root, bridgeGeo(), prop, 8, true),
+      stone: new Pool(this.root, stoneLanternGeo(), prop, 60, true), bridge: new Pool(this.root, moonBridgeGeo(), prop, 8, true),
       lantern: new Pool(this.root, lanternGeo(), prop, 260, true),
     };
-    this.propsM = { torii: new Pool(this.root, torii, propM, 40, true), boat: new Pool(this.root, boatGeo(), propM, 30, true) };
+    this.propsM = { torii: new Pool(this.root, torii, propM, 40, true), bridge: new Pool(this.root, this.props.bridge.mesh.geometry, propM, 4, true), boat: new Pool(this.root, boatGeo(), propM, 30, true) };
     this.falls = new Falls(this.root, 30);
 
     this.sky = new THREE.Mesh(new THREE.IcosahedronGeometry(1500, 3), skyMaterial());
@@ -127,7 +127,7 @@ export class World {
 
   // Heading and altitude wander; set pieces may override.
   route(s) {
-    const S = this.season, q = this.quiet;
+    const S = this.season, q = this.quiet; if (this.straight) return { yaw: 0, alt: S.alt + 4 };
     const yaw = (noise3(s * 0.00125, this.index * 7.7, 0.5) * 1.5 + noise3(s * 0.0033, 4.2, this.index) * 0.6) * S.bend * (1 - q * 0.75);
     let alt = S.alt + noise3(s * 0.0021, 9.1, this.index * 3.3) * 22 * (1 - q * 0.6);
     for (const p of this.setPieces) if (p.alt && s > p.s0 && s < p.s1) alt = lerp(alt, p.alt(s), smooth(p.s0, p.s0 + 200, s) * smooth(p.s1, p.s1 - 200, s));
@@ -154,13 +154,29 @@ export class World {
     P.uSnow.value = S.snow; P.uAurora.value = S.aurora; P.uCloudSea.value = S.cloudSea; this.water.material.blendColor.setScalar(0.36 * (1 - S.cloudSea)); set(P.uSunInk, S.sunInk); P.uSunR.value = S.sunR;
   }
 
+  // One landmark per season, met more than once.
+  pieces(S) {
+    const out = [], v = new THREE.Vector3(), on = (c0, s) => s >= c0 && s < c0 + CHUNK, face = (s) => { this.path.tangent(s, this.f); return Math.atan2(this.f.x, this.f.z); };
+    if (S.id === 'spring') for (const s of [1150, 2700, 4300, 6100]) out.push({ s0: s - 420, s1: s + 420, alt: () => 30, keep: 70, at: s, grow: (c, c0, o, spot) => { if (on(c0, s)) { spot(s, 0, v); o.props.push(['bridge', [v.x, 0, v.z, face(s), 168, 168, 168, 0.4, 0]]); } } });
+    if (S.id === 'summer') for (const s0 of [620, 2500, 4400, 6300]) out.push({ s0, s1: s0 + 760, alt: () => 40, grow: (c, c0, o, spot, r) => {
+      if (c0 < s0 || c0 > s0 + 700) return;
+      for (const side of [-1, 1]) for (let i = 0; i < 2; i++) { const s = c0 + (i + 0.5 + r.range(-0.2, 0.2)) * (CHUNK / 2), K = this.kinds[Math.floor(r() * 3)], h = r.range(220, 330), w = h * r.range(0.62, 0.8), rad = w * 0.34; spot(s, side * (rad + r.range(44, 58)), v); if (this.clear(v.x, v.z, rad, s) < 40) continue; o.peaks.push({ K, inst: [v.x, -h * 0.03, v.z, r() * TAU, w, h, w, r()], far: false }); if (r() < 0.75) { this.path.pos(s - 70, this.tmp2); const dx = this.tmp2.x - v.x, dz = this.tmp2.z - v.z, l = Math.hypot(dx, dz); o.falls.push([v.x + (dx / l) * rad * 0.82, 0, v.z + (dz / l) * rad * 0.82, Math.atan2(dx, dz), r.range(12, 24), h * r.range(0.5, 0.66), 1, r()]); } }
+    } });
+    if (S.id === 'autumn') for (const [s0, n] of [[560, 26], [2450, 16], [4000, 26], [6000, 26]]) out.push({ s0: s0 - 160, s1: s0 + n * 36 + 160, alt: () => 34, keep: 56, grow: (c, c0, o, spot) => { for (let i = 0; i < n; i++) { const s = s0 + i * 36; if (on(c0, s)) { spot(s, 0, v); o.props.push(['torii', [v.x, -2, v.z, face(s), 34, 33, 34, (i * 0.37) % 1, 0]]); } } } });
+    if (S.id === 'circle') for (let k = 0; k < 7; k++) { const s = 1500 + k * 2300; out.push({ s0: s - 700, s1: s + 400, alt: () => 48, keep: 210, grow: (c, c0, o, spot) => { if (on(c0, s)) { spot(s, 0, v); o.props.push(['torii', [v.x, -60, v.z, face(s), 96, 92, 96, 0.3, 0]]); } } }); }
+    return out;
+  }
+
   rebuild(s) {
     this.chunks.clear();
-    this.setPieces.length = 0;
-    this.path.replan(s);
+    this.setPieces = this.pieces(this.season);
+    this.path.replan(s); this.path.pos(s, this.tmp); const d = this.season.sunDir, l = Math.hypot(d[0], d[2]); this.vista = { x: this.tmp.x, z: this.tmp.z, fx: d[0] / l, fz: d[2] / l, k: this.season.sunR + 0.05 };
     this.lastChunk = null;
     this.stream(s);
   }
+
+  // New heading beyond s; the land there is redrawn to match.
+  reroute(now, s) { this.path.replan(s); for (const k of this.chunks.keys()) if ((k + 1) * CHUNK > s - 160) this.chunks.delete(k); this.lastChunk = null; this.stream(now); }
 
   stream(s) {
     const c0 = Math.floor(s / CHUNK) - 1;
@@ -185,14 +201,15 @@ export class World {
     const spot = (s, t, v) => { this.path.pos(s, v); this.path.tangent(s, this.f); const l = Math.hypot(this.f.x, this.f.z) || 1; v.x += (-this.f.z / l) * t; v.z += (this.f.x / l) * t; return v; };
     const pickKind = () => { const q = r(); const k = q < L.tower ? 'tower' : q < L.tower + L.cone ? 'cone' : 'crag'; const m = this.kinds.filter((x) => x.kind === k); return m[Math.floor(r() * m.length)]; };
     const open = this.quiet > 0.5 ? 0.15 : smooth(-0.32, 0.2, noise3(c * 0.31, this.index * 5.1, 2.2));
-    const v = this.tmp;
+    const v = this.tmp, keep = this.setPieces.reduce((m, p) => (p.keep && s0 + CHUNK > p.s0 && s0 < p.s1 ? Math.max(m, p.keep) : m), 0);
 
     const peak = (t0, t1, h0, h1, far, margin) => {
       for (let tries = 0; tries < 4; tries++) {
         const K = pickKind(), side = r.sign(), h = r.range(h0, h1) * L.tall, w = h * (K.kind === 'tower' ? r.range(0.85, 1.25) : r.range(1.0, 1.55));
         const rad = w * (K.kind === 'tower' ? 0.34 : 0.46), s = s0 + r() * CHUNK;
         spot(s, side * (rad + r.range(t0, t1)), v);
-        if (this.clear(v.x, v.z, rad, s) < margin) continue;
+        if (this.clear(v.x, v.z, rad, s) < Math.max(margin, keep)) continue;
+        const V = this.vista; if (V) { const dx = v.x - V.x, dz = v.z - V.z, f = dx * V.fx + dz * V.fz; if (f > 0 && f < 2400 && Math.abs(dx * V.fz - dz * V.fx) - rad < 26 + f * V.k) continue; }
         const rot = r() * TAU, inst = [v.x, -h * 0.03, v.z, rot, w, h, w, r()];
         out.peaks.push({ K, inst, far });
         const cs = Math.cos(rot), sn = Math.sin(rot);

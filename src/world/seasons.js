@@ -8,7 +8,7 @@ export const SEASONS = [
     id: 'spring', kanji: '春', name: 'Spring', line: 'The river remembers',
     paper: H(0xf0e8d8), ink: H(0x14141a),
     skyTop: H(0x5fb2cf), skyHor: H(0xffdcc8), skyLow: H(0xf6e6dc),
-    sunDir: [-0.16, 0.1, -1], sunCol: [1.0, 0.42, 0.26], sunInk: H(0xd8331f), sunR: 0.13,
+    sunDir: [0, 0.115, -1], sunCol: [1.0, 0.42, 0.26], sunInk: H(0xd8331f), sunR: 0.13,
     key: [1.08, 1.0, 0.9], shade: [0.5, 0.6, 0.82],
     rockA: H(0x2c5a72), rockB: H(0xa9cfc0), mossA: H(0x2f7f72), mossB: H(0x9fd38a),
     waterA: H(0x3fa9b5), waterB: H(0xbfe9dd), leafA: H(0xe0628a), leafB: H(0xffdfe6), pineA: H(0x1f6b63), pineB: H(0x86c97b),

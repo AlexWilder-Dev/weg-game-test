@@ -200,6 +200,8 @@ export class Dragon {
     this.chains.forEach((c) => (c.fresh = true));
     this.sample();
   }
+  // Begin with a line already drawn: fn(d) is the point d behind the head.
+  prime(fn) { const p = fn(0); this.pos.set(...p); this.vel.set(0, 0, 0); this.cnt = 0; this.hd = 0; for (let i = CAP - 2; i >= 0; i--) this.pushPoint(...fn(i * STEP)); this.chains.forEach((c) => (c.fresh = true)); this.sample(); }
   pushPoint(x, y, z) { this.hd = (this.hd + CAP - 1) % CAP; this.px[this.hd] = x; this.py[this.hd] = y; this.pz[this.hd] = z; if (this.cnt < CAP) this.cnt++; }
 
   // Chase a point on the plane. Older ink drifts back towards the viewer.

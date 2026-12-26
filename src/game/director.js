@@ -111,12 +111,12 @@ export class Director {
     if (!r.done) { this.w = r.value; this.wt = 0; return; }
     if (++this.phase < ACTS[this.act].phases.length) return this.load();
     this.co = null; const B = BOSSES[this.act]; if (!B) return this.after();
-    this.inBoss = true; g.flowFloor = 0.34; g.world.quiet = 0.75; g.boss = new B(g); g.audio.boss?.(this.act);
+    this.inBoss = true; g.flowFloor = 0.34; g.world.quiet = 0.75; g.boss = (g.next?.act === this.act ? g.next : new B(g)).wake(); g.next = null; g.audio.boss?.(this.act);
   }
   // The guardian is itself again: open the way to the next season.
   after() {
     const g = this.g, next = this.act + 1; this.inBoss = false; this.co = null; g.flowFloor = 0.6;
-    if (next >= SEASONS.length) { g.finale?.(); return; }
+    if (next >= SEASONS.length) { g.end(); return; }
     g.gates.open(() => g.turn(next)); g.audio.calm?.();
   }
 }
