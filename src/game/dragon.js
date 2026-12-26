@@ -13,6 +13,11 @@ export const VERMILION = {
   deep: [0.4, 0.025, 0.045], base: [0.86, 0.12, 0.06], gold: [0.98, 0.7, 0.24], belly: [0.98, 0.82, 0.52], horn: [0.95, 0.8, 0.5],
   maneA: [0.13, 0.02, 0.05], maneB: [1.0, 0.55, 0.13], eye: [1.9, 1.5, 0.45], tooth: [1, 0.97, 0.88],
 };
+// The other dragon. As ink she is black; remembered, she is the unpainted white.
+export const PEARL = {
+  deep: [0.5, 0.6, 0.82], base: [0.98, 0.965, 0.93], gold: [1.0, 0.78, 0.3], belly: [1.0, 0.92, 0.78], horn: [1.0, 0.84, 0.5],
+  maneA: [0.95, 0.6, 0.25], maneB: [1.0, 0.93, 0.74], eye: [2.6, 0.42, 0.18], tooth: [1, 0.98, 0.92],
+};
 export const SHADOW = {
   deep: [0.015, 0.015, 0.022], base: [0.05, 0.05, 0.065], gold: [0.3, 0.3, 0.34], belly: [0.16, 0.16, 0.19], horn: [0.72, 0.7, 0.66],
   maneA: [0.01, 0.01, 0.014], maneB: [0.16, 0.16, 0.2], eye: [3.0, 0.35, 0.2], tooth: [0.95, 0.93, 0.88],
@@ -186,7 +191,7 @@ export class Dragon {
     this.whisk = new Ribbons(this.group, 7, this.wk, { fog: 0.4, tuft: 0, color: (s, t) => [...(s < 2 ? mix(C.gold, C.horn, t) : mix(C.maneB, C.gold, t)), 0.55] });
     this.chains = [new Chain(this.wk, 10.5), new Chain(this.wk, 10.5), ...Array.from({ length: 5 }, (_, i) => new Chain(this.wk, 3 + (i % 3)))];
     this.basis = new THREE.Matrix4(); this.anchor = new THREE.Vector3();
-    this.reset(0, 0, 0);
+    this.reset(0, 0, 0); this.skin({ x: 0, y: 4, z: 34 });
   }
 
   reset(x, y, z) {

@@ -100,6 +100,7 @@ export class Director {
   constructor(g) { this.g = g; this.co = null; this.act = 0; this.phase = 0; }
   begin(act) { this.act = act; this.phase = 0; this.inBoss = false; this.load(); }
   load() { const A = ACTS[this.act]; this.co = (A.phases[this.phase] || bossOnly)(this.g); this.w = 0; this.wt = 0; this.g.guide = null; this.g.flowFloor = (0.34 * this.phase) / A.phases.length; }
+  jump(boss = true) { this.phase = ACTS[this.act].phases.length - 1; this.co = (function* () {})(); this.w = 0; }
   retry() { if (this.inBoss) { this.g.boss?.retry(); return; } this.load(); }
   update(dt) {
     const g = this.g;

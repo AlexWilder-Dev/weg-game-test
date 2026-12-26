@@ -95,7 +95,7 @@ vec3 finish(vec3 ink, vec3 pig, vec3 wp, float n, float mask, float front){
   float dist = length(v);
   vec3 dir = v / dist;
   vec3 c = mix(ink, pig, mask);
-  c += uFrontCol * front * smoothstep(.25, .75, n);
+  c = scr(c, uFrontCol * front * smoothstep(.2, .8, n) * .55) + uFrontCol * front * smoothstep(.5, .85, n) * .35;
   c = mix(skyInk(dir), c, smoothstep(0., .22, uReveal * 1.25 - n));
   return mix(c, skyBase(dir), fogAmount(wp, dist, n));
 }

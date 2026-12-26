@@ -6,14 +6,14 @@ import { MASK, maskAtlas } from './masks.js';
 
 const rnd = makeRng(777);
 export const TYPES = {
-  blot: { r: 1.75, hp: 1, mask: MASK.blot, score: 1 },
-  fox: { r: 1.7, hp: 1, mask: MASK.fox, score: 2 },
-  oni: { r: 2.1, hp: 1, mask: MASK.oni, score: 2, shoot: 'spread' },
-  eye: { r: 1.95, hp: 1, mask: MASK.eye, score: 2, shoot: 'aim' },
-  noh: { r: 1.9, hp: 1, mask: MASK.noh, score: 2, shoot: 'ring' },
-  daruma: { r: 3.0, hp: 3, mask: MASK.daruma, score: 6 },
-  eel: { r: 2.0, hp: 1, mask: MASK.eel, score: 5, tail: 12 },
-  thorn: { r: 1.8, hp: 1, mask: -1, score: 3 },
+  blot: { r: 2.1, hp: 1, mask: MASK.blot, score: 1 },
+  fox: { r: 2.1, hp: 1, mask: MASK.fox, score: 2 },
+  oni: { r: 2.5, hp: 1, mask: MASK.oni, score: 2, shoot: 'spread' },
+  eye: { r: 2.3, hp: 1, mask: MASK.eye, score: 2, shoot: 'aim' },
+  noh: { r: 2.3, hp: 1, mask: MASK.noh, score: 2, shoot: 'ring' },
+  daruma: { r: 3.4, hp: 3, mask: MASK.daruma, score: 6 },
+  eel: { r: 2.3, hp: 1, mask: MASK.eel, score: 5, tail: 12 },
+  thorn: { r: 1.9, hp: 1, mask: -1, score: 3 },
 };
 const CAPB = 170, CAPM = 90, CAPT = 40, CAPS = 260;
 
@@ -110,7 +110,7 @@ void main(){
   float r = length(q), a = atan(q.y, q.x); vec3 c = vec3(0.); float al = 0., add = 0.;
   if (b.x < .5) { // ink shot
     float w = texture(tNoise, vec2(a * .16 + b.y, uTime * .5 + b.y)).r; float core = smoothstep(.5, .42, r + (w - .5) * .16);
-    float halo = smoothstep(1., .38, r); c = mix(vec3(1.75, .26, .1), uInk * .55, core); al = max(core, halo * halo * .95);
+    float halo = smoothstep(1., .38, r); vec3 hot = b.z < .5 ? vec3(1.75, .26, .1) : b.z < 1.5 ? vec3(.25, .75, 1.9) : b.z < 2.5 ? vec3(1.9, 1.5, .5) : vec3(1.0, .3, 1.7); c = mix(hot, mix(uInk, hot * 1.2, uNight * .75) * .55, core); al = max(core, halo * halo * .95);
   } else if (b.x < 1.5) { // golden drop
     float core = smoothstep(.44, .34, r); float ray = pow(abs(cos(a * 2. + uTime * 1.5)), 18.) * smoothstep(1., .2, r); c = mix(vec3(1.6, 1.05, .3), vec3(2., 1.85, 1.4), core); al = max(core, exp(-r * 4.2) * .9 + ray * .6); al *= smoothstep(1., .8, r);
   } else if (b.x < 2.5) { // strokes still needed
@@ -119,7 +119,7 @@ void main(){
   } else if (b.x < 3.5) { // about to dive
     float p = b.y; float rr = mix(1., .42, p); al = smoothstep(.06, .02, abs(r - rr)) * p; c = vec3(1.5, .25, .1);
   } else { // soft glow
-    al = exp(-r * r * 4.) * b.y * smoothstep(1., .7, r); c = mix(vec3(1.4, .3, .12), vec3(1.7, 1.3, .6), b.z); add = 1.;
+    al = exp(-r * r * 4.) * b.y * smoothstep(1., .7, r); c = b.w > .5 ? vec3(.2, .7, 1.7) : mix(vec3(1.4, .3, .12), vec3(1.7, 1.3, .6), b.z); add = 1.;
   }
   if (al < .005) discard; outColor = vec4(c * al, al * (1. - add));
 }` })); sm.blendSrc = THREE.OneFactor;
@@ -218,7 +218,7 @@ export class Foes {
       } else if (s.turn) { s.vx += clamp((hx - s.x) * 0.6, -s.turn, s.turn) * dt; s.vy += clamp((hy - s.y) * 0.6, -s.turn, s.turn) * dt; }
       if (s.caught) { if (G.clock >= s.caught.at) { s.dead = true; G.freedShot(s); } continue; }
       s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt;
-      if (s.z > G.camD + 2 || s.t > 14) s.dead = true;
+      if (s.z > G.camD + 2 || s.t > (s.span || 14)) s.dead = true;
       if (s.kind === 0 && !s.dead && s.z > -2.2 && s.z < 2.6 && Math.hypot(s.x - hx, s.y - hy) < s.r * 0.62 + 0.95) {
         if (G.dashing) { s.dead = true; G.struckShot(s); } else if (G.playing) { s.dead = true; G.hurt(s.x, s.y, 'shot'); }
       }
@@ -253,7 +253,7 @@ export class Foes {
       else if (f.warn > 0.02 && f.T.shoot && f.state === 'hold') A.spr.put(f.x, f.y, f.z + r * 1.4, r * 2.1, 4, f.warn * 0.9, 0, 0);
       if (f.tail) for (let i = 0; i < f.T.tail; i++) { const p = f.tail[Math.min(f.tail.length - 1, (i + 1) * 5)]; if (p) A.body.put(p[0], p[1], p[2], r * lerp(0.86, 0.2, i / f.T.tail), tx * 0.4, ty * 0.4, tz * 0.6, f.p + i * 0.13, f.gold, f.hl * 0.6, f.show, f.hit); }
     }
-    for (const s of this.shots) { if (s.t < 0) continue; const k = s.caught ? 1.25 : 1; A.spr.put(s.x, s.y, s.z, (s.kind ? 1.5 : 1.75) * s.r * k * Math.min(1, s.t * 6 + 0.2), s.caught ? 1 : s.kind, s.p, 0, 0); }
+    for (const s of this.shots) { if (s.t < 0) continue; const k = s.caught ? 1.25 : 1; A.spr.put(s.x, s.y, s.z, (s.kind ? 1.5 : 1.75) * s.r * k * Math.min(1, s.t * 6 + 0.2), s.caught ? 1 : s.kind, s.p, s.tint || 0, 0); }
     G.boss?.sprites?.(A);
     A.end();
   }

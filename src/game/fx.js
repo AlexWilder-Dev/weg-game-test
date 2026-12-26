@@ -101,12 +101,13 @@ in vec2 q; uniform float uAge, uSeed, uLenK, uGold; uniform vec3 uTint;
 void main(){
   float draw = smoothstep(.0, .16, uAge);
   if (q.x > draw * 1.02) discard;
-  float br = texture(tNoise, vec2(q.y * .21 + uSeed, q.x * uLenK * .22 + uSeed * 3.)).b;
-  float fi = texture(tNoise, vec2(q.y * .62 + uSeed * 2., q.x * uLenK * .5)).b;
-  float hair = br * .62 + fi * .45;
-  float dry = mix(.12, .78, smoothstep(.12, 1., q.x)) + smoothstep(.35, 1., uAge) * .85;
-  float edge = 1. - smoothstep(.72, 1., abs(q.y) + (br - .5) * .5);
-  float a = smoothstep(dry - .12, dry + .12, hair + .28 + (1. - abs(q.y)) * .16) * edge;
+  float along = q.x * uLenK;
+  float br = texture(tNoise, vec2(q.y * .34 + uSeed, along * .16 + uSeed * 3.)).b;
+  float fi = texture(tNoise, vec2(q.y * 1.15 + uSeed * 2., along * .3)).b;
+  float hair = br * .5 + fi * .6;
+  float dry = mix(.16, .98, smoothstep(.02, .95, q.x)) + smoothstep(.35, 1., uAge) * .85;
+  float edge = 1. - smoothstep(.62, 1., abs(q.y) + (br - .5) * .62);
+  float a = smoothstep(dry - .1, dry + .1, hair + .3 + (1. - abs(q.y)) * .12) * edge;
   if (a < .01) discard;
   vec3 c = mix(uInk, uTint * (1. + .9 * (1. - uAge)), uGold);
   outColor = vec4(c, a * smoothstep(1., .82, uAge));
@@ -118,7 +119,7 @@ void main(){
       const fr = new Float32Array(SEGS + 1); fr.fill(1, 1); fg.setAttribute('rr', new THREE.BufferAttribute(fr, 1)); const fi = []; for (let i = 0; i < SEGS; i++) fi.push(0, 1 + i, 1 + ((i + 1) % SEGS)); fg.setIndex(fi);
       const fm = preserveDepth(mat({ uniforms: u, side: THREE.DoubleSide, depthTest: false, vert: 'in float rr; out float r; out vec2 p; void main(){ r = rr; p = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
         frag: /* glsl */ `in float r; in vec2 p; uniform float uAge, uGold, uSeed; uniform vec3 uTint;
-void main(){ float n = texture(tNoise, p * .02 + uSeed).r; float a = exp(-uAge * 9.) * (.25 + .6 * smoothstep(.3, 1., r + (n - .5) * .5)); vec3 c = mix(mix(vec3(1.05, 1.02, .95), uPaper * 1.3, .4), uTint * 1.5, .25 + uGold * .6); outColor = vec4(c, a * .75); }` }));
+void main(){ float n = texture(tNoise, p * .02 + uSeed).r; float a = exp(-uAge * 10.) * (.1 + .5 * smoothstep(.35, 1., r + (n - .5) * .5)); vec3 c = mix(vec3(1.02, 1., .94), uTint * 1.25, .2 + uGold * .6); outColor = vec4(c, a * .6); }` }));
       const fill = new THREE.Mesh(fg, fm); fill.frustumCulled = false; fill.renderOrder = 27; fill.visible = false; parent.add(fill);
       return { g, fg, mesh, fill, u, age: 9, life: 1 };
     });
@@ -176,26 +177,38 @@ export class Hint {
 }
 
 // ---------------------------------------------------------------- freed spirits
-// Butterflies that were blots. They keep to the dragon's wake.
+// What is remembered folds itself into a paper crane and keeps the dragon company.
+function craneGeo() {
+  const P = [], W = [], H = [];
+  const tri = (a, b, c, sh) => { for (const v of [a, b, c]) { P.push(v[0], v[1], v[2]); W.push(v[3] || 0); H.push(sh); } };
+  for (const s of [-1, 1]) {
+    const f = [s * 0.05, 0.1, -0.3], k = [s * 0.05, 0.1, 0.34], m = [s * 0.62, 0.1, -0.24, 0.5], n = [s * 0.62, 0.1, 0.26, 0.5], t = [s * 1.42, 0.1, 0.1, 1];
+    s < 0 ? (tri(f, m, k, 1), tri(k, m, n, 0.84), tri(m, t, n, 0.94)) : (tri(f, k, m, 1), tri(k, n, m, 0.84), tri(m, n, t, 0.94));
+    tri([0, 0.2, 0], [s * 0.14, 0, 0], [0, 0, -0.36], 0.9); tri([0, 0.2, 0], [0, 0, 0.36], [s * 0.14, 0, 0], 0.8);
+    tri([0, -0.2, 0], [0, 0, -0.36], [s * 0.14, 0, 0], 0.66); tri([0, -0.2, 0], [s * 0.14, 0, 0], [0, 0, 0.36], 0.6);
+    tri([s * 0.075, 0.02, -0.2], [0, -0.06, -0.3], [0, 0.72, -0.82], 0.92 - s * 0.1); tri([0, 0.72, -0.82], [s * 0.05, 0.6, -0.78], [0, 0.5, -1.12], 0.8 - s * 0.1);
+    tri([s * 0.075, 0.02, 0.2], [0, 0.72, 0.95], [0, -0.06, 0.3], 0.86 - s * 0.1);
+  }
+  return [P, W, H];
+}
 export class Flock {
   constructor(parent, cap) {
     this.cap = cap; this.b = [];
-    const g = new THREE.InstancedBufferGeometry();
-    const P = [], I = [], W = [];
-    for (const s of [-1, 1]) { const o = P.length / 3; P.push(0, 0, -0.55, s * 1.05, 0, -0.95, s * 0.95, 0, -0.05, s * 0.72, 0, 0.75, 0, 0, 0.35); for (let i = 0; i < 5; i++) W.push(s * [0, 1, 0.9, 0.7, 0][i]); I.push(o, o + 1, o + 2, o, o + 2, o + 4, o + 4, o + 2, o + 3); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('wing', new THREE.Float32BufferAttribute(W, 1)); g.setIndex(I);
+    const g = new THREE.InstancedBufferGeometry(), [P, W, H] = craneGeo();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('wing', new THREE.Float32BufferAttribute(W, 1)); g.setAttribute('facet', new THREE.Float32BufferAttribute(H, 1));
     this.a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); this.v = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage); this.c = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4).setUsage(THREE.DynamicDrawUsage);
     g.setAttribute('iA', this.a); g.setAttribute('iV', this.v); g.setAttribute('iC', this.c); g.instanceCount = 0;
     this.mesh = new THREE.Mesh(g, mat({ side: THREE.DoubleSide,
-      vert: /* glsl */ `in vec4 iA, iV, iC; in float wing; out vec3 col; out vec2 q; out float vz;
-void main(){ float f = sin(uTime * 15. + iV.w * 40.) * .95 + .25; vec3 p = position; p.y = abs(p.x) * sin(f); p.x *= cos(f);
+      vert: /* glsl */ `in vec4 iA, iV, iC; in float wing, facet; out vec3 col; out float vz;
+void main(){ float ph = uTime * 9. + iV.w * 40., f = sin(ph) * .62 + .16, f2 = sin(ph - .9) * .8 + .16; vec3 p = position; float x = abs(p.x), sg = sign(p.x);
+  if (wing > .1) { float r = min(x, .62), o = max(x - .62, 0.); p.x = sg * (r * cos(f) + o * cos(f2)); p.y += r * sin(f) + o * sin(f2); }
   vec3 F = normalize(iV.xyz + vec3(0., 0., -.001)), R = normalize(cross(F, vec3(0., 1., 0.))), Up = cross(R, F);
-  vec3 w = iA.xyz + (R * p.x + Up * p.y - F * p.z) * iA.w; q = vec2(abs(wing), position.z); col = iC.rgb * (.8 + .45 * sin(f)); vec4 mv = modelViewMatrix * vec4(w, 1.); vz = -mv.z; gl_Position = projectionMatrix * mv; }`,
-      frag: /* glsl */ `in vec3 col; in vec2 q; in float vz; void main(){ vec3 c = mix(col, uInk, smoothstep(.8, .97, q.x)); c = mix(c, vec3(1.15, 1., .7), smoothstep(.16, .08, length(q - vec2(.62, -.35)))); outColor = vec4(c, vz); }` }));
+  vec3 w = iA.xyz + (R * p.x + Up * p.y - F * p.z) * iA.w; col = iC.rgb * facet * (.94 + .16 * f * step(.1, wing)); vec4 mv = modelViewMatrix * vec4(w, 1.); vz = -mv.z; gl_Position = projectionMatrix * mv; }`,
+      frag: /* glsl */ `in vec3 col; in float vz; void main(){ outColor = vec4(col, vz); }` }));
     this.mesh.frustumCulled = false; parent.add(this.mesh);
     this.f = {};
   }
-  add(x, y, z, rgb) { if (this.b.length >= this.cap) this.b.shift(); this.b.push({ x, y, z, vx: rnd.range(-9, 9), vy: rnd.range(-3, 12), vz: rnd.range(-4, 10), c: rgb, p: rnd(), arc: rnd.range(0.12, 0.95), a: rnd() * TAU, r: rnd.range(1.8, 4.8), s: rnd.range(0.4, 0.68), out: 0 }); }
+  add(x, y, z, rgb) { if (this.b.length >= this.cap) this.b.shift(); this.b.push({ x, y, z, vx: rnd.range(-9, 9), vy: rnd.range(-3, 12), vz: rnd.range(-4, 10), c: rgb, p: rnd(), arc: rnd.range(0.12, 0.95), a: rnd() * TAU, r: rnd.range(2.2, 6.2), s: rnd.range(0.62, 0.95), out: 0 }); }
   scatter(k) { for (const b of this.b) if (!b.out && rnd() < k) { b.out = 0.001; b.vx += rnd.range(-26, 26); b.vy += rnd.range(-6, 26); b.vz += rnd.range(4, 26); } }
   clear() { this.b.length = 0; }
   update(dt, dragon, t) {

@@ -16,7 +16,7 @@ in vec4 color; out vec4 col; out vec3 wp, wn, op; out float vz;
 ${opts.vhead || ''}
 void main(){
   vec3 p = position, nn = normal; col = color; op = position;
-  ${opts.vbody || ''}
+  { ${opts.vbody || ''} }
   vec4 w = modelMatrix * vec4(p, 1.);
   wp = w.xyz; wn = normalize(mat3(modelMatrix) * nn);
   vec4 mv = viewMatrix * w; vz = -mv.z; gl_Position = projectionMatrix * mv;

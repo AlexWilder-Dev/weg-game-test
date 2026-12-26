@@ -27,6 +27,8 @@ void emit(vec3 p){
 `;
 const HEAD = /* glsl */ `
 in vec3 wp, vp, lp, wn; in float vz; flat in float seed;
+// Anything that would come between the viewer and the dragon dissolves first.
+#define CLEAR_VIEW { float nf = smoothstep(15., 31., vz); if (nf < 1. && texture(tNoise, gl_FragCoord.xy * .0063 + seed).a * .5 + texture(tNoise, gl_FragCoord.xy * .0011 + seed).r * .5 > nf * 1.05) discard; }
 `;
 
 export function rockMaterial(mirror) {
@@ -62,7 +64,7 @@ void main(){
   float wash = (1. - li) * .5 + t.r * .16;
   float dots = smoothstep(.62, .8, f.g + up * .32) * smoothstep(.05, .5, up);
   float tone = wash * .52 + cun * .5 * (.45 + .55 * (1. - li)) + rim * .55 + dots * .55;
-  tone *= smoothstep(.0, .62, lp.y + (t.r - .5) * .3);
+  float near = smoothstep(230., 60., vz), foot = smoothstep(.0, .62, lp.y + (t.r - .5) * .3); tone *= mix(foot, .42 + .58 * foot, near);
   tone *= mix(1., .72 + t.r * .5, .8);
   tone *= 1. - uSnow * .75 * smoothstep(.25, .6, up + (f.r - .5) * .4);
   vec3 ink = mix(uPaper, uInk, sat(tone) * .93);
@@ -77,7 +79,9 @@ void main(){
   pig = mix(pig, pig * vec3(.6, .58, .72), cun * .35);
   float back = pow(max(dot(-V, uSunDir), 0.), 4.);
   pig = scr(pig, uSunCol * smoothstep(.55, .0, ndv) * (.08 + .7 * back));
-  pig = mix(uSkyLow, pig, smoothstep(-.02, .4, lp.y + (t.r - .5) * .2));
+  // Far feet dissolve in mist; near ones meet the water as wet stone and foam.
+  vec3 wet = mix(pig * vec3(.7, .8, .86), vec3(.95, 1., .98), smoothstep(1.9, .7, abs(wp.y) + (f.b - .5) * 2.4) * .75);
+  pig = mix(mix(uSkyLow, wet, near), pig, smoothstep(-.02, .4, lp.y + (t.r - .5) * .2));
 
   float n = paintNoise(wp), fr; float m = paintMask(wp, n, fr);
   outColor = vec4(finish(ink, pig, vp, n, m, fr), vz);
@@ -160,6 +164,7 @@ void main(){
 #ifdef MIRROR
   if (wp.y < 0.) discard;
 #endif
+  CLEAR_VIEW
   vec3 N = normalize(wn), V = normalize(cameraPosition - vp);
   vec4 t = texture(tNoise, vec2(wp.x + wp.z, wp.y) * .045 + seed);
   float li = dot(N, normalize(uSunDir + vec3(.7, .8, .6))) * .5 + .5;

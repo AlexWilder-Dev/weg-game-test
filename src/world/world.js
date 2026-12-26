@@ -202,10 +202,10 @@ export class World {
           for (let i = 0; i < n && i < K.spots.length; i++) { const p = put(K.spots[i]), z = r.range(11, 22) * (h > 200 ? 1.25 : 1); out.pines.push([p[0], p[1] - z * 0.06, p[2], r() * TAU, z, z, z, r()]); }
           if (r() < 0.16 && K.kind !== 'crag') { const p = put(K.top), z = r.range(13, 19); out.props.push(['pagoda', [p[0], p[1] - z * 0.16, p[2], r() * TAU, z, z * 1.1, z, r(), 0]]); }
           else if (r() < 0.14) { const p = put(K.top), z = r.range(9, 13); out.props.push(['pavilion', [p[0], p[1] - z * 0.2, p[2], r() * TAU, z, z, z, r(), 0]]); }
-          if (S.id === 'summer' ? r() < 0.55 : r() < 0.13) {
+          if (K.kind !== 'cone' && (S.id === 'summer' ? r() < 0.6 : r() < 0.2)) {
             this.path.pos(s - 60, this.tmp2);
-            const dx = this.tmp2.x - v.x, dz = this.tmp2.z - v.z, l = Math.hypot(dx, dz), q = rad * r.range(0.78, 0.92);
-            out.falls.push([v.x + (dx / l) * q, 0, v.z + (dz / l) * q, Math.atan2(dx, dz), r.range(7, 15), h * r.range(0.55, 0.78), 1, r()]);
+            const dx = this.tmp2.x - v.x, dz = this.tmp2.z - v.z, l = Math.hypot(dx, dz), tw = K.kind === 'tower', q = tw ? rad * r.range(0.76, 0.86) : w * 0.3;
+            out.falls.push([v.x + (dx / l) * q, 0, v.z + (dz / l) * q, Math.atan2(dx, dz), r.range(7, 15), h * (tw ? r.range(0.5, 0.68) : r.range(0.3, 0.44)), 1, r()]);
           }
         }
         return;

@@ -32,7 +32,7 @@ export class Gates {
     for (const t of this.list) {
       if (!t.done && G.s >= t.s) {
         t.done = 1; const d = Math.max(Math.abs(h.x - t.x) / 7, Math.abs(h.y - t.y) / 6.4);
-        if (d < 1 && G.playing) { t.hit = 1; this.run++; G.score += 60 * Math.min(this.run, 10); G.flow = Math.min(1, G.flow + 0.022); G.dragon.lenTarget = Math.min(150, G.dragon.lenTarget + 1.4); G.meter = Math.min(1, G.meter + 0.06); G.dragon.fire(1); G.audio.cue('gate', this.run); G.pour(t.x, t.y, 10, 90); G.pulseFov = 5; G.ui.score(G.score); G.kickSpeed?.();
+        if (d < 1 && G.playing) { t.hit = 1; this.run++; G.score += 60 * Math.min(this.run, 10); G.flow = Math.min(1, G.flow + 0.022); G.dragon.lenTarget = Math.min(112, G.dragon.lenTarget + 1.2); G.meter = Math.min(1, G.meter + 0.06); G.dragon.fire(1); G.audio.cue('gate', this.run); G.pour(t.x, t.y, 10, 90); G.pulseFov = 5; G.ui.score(G.score); G.kickSpeed?.();
           for (let i = 0; i < 22; i++) { const a = (i / 22) * TAU; G.particles.put(KIND.spark, t.x + Math.cos(a) * 6, t.y + Math.sin(a) * 6, 0, Math.cos(a) * 9, Math.sin(a) * 9, rnd.range(0, 26), rnd.range(0.3, 0.8), 0.9, [1.6, 0.75, 0.25], { drag: 1 }); } } else this.run = 0;
       }
       if (t.hit) t.k = Math.min(1, t.k + dt * 5);
@@ -42,7 +42,7 @@ export class Gates {
   }
   draw() {
     const G = this.g, P = G.world.path; let n = 0;
-    for (const t of this.list) { P.frame(t.s, _m); _p.set(t.x, t.y - 6.4, 0).applyMatrix4(_m); const e = _m.elements, ya = Math.atan2(e[8], e[10]), pop = Math.min(1, (t.s - G.s < 420 ? 1 : 0) || 1); this.a.array.set([_p.x, _p.y, _p.z, ya], n * 4); this.b.array.set([6.6 * pop, 6.2 * pop, 6.6 * pop, (t.s * 0.013) % 1], n * 4); this.c.array[n] = t.k; n++; }
+    for (const t of this.list) { P.frame(t.s, _m); _p.set(t.x, t.y - 6.4, 0).applyMatrix4(_m); const e = _m.elements, ya = Math.atan2(e[8], e[10]), pop = clamp((t.s - G.s + 16) / 12) ** 0.6; this.a.array.set([_p.x, _p.y, _p.z, ya], n * 4); this.b.array.set([6.6 * pop, 6.2 * pop, 6.6 * pop, (t.s * 0.013) % 1], n * 4); this.c.array[n] = t.k; n++; }
     this.mesh.geometry.instanceCount = n; this.mesh.visible = n > 0; if (n) this.a.needsUpdate = this.b.needsUpdate = this.c.needsUpdate = true;
     if (this.door) { P.frame(this.door.s, _m, 0); const s = 46; _m2.makeScale(s, s, s); this.portal.matrix.copy(_m).multiply(_m2); this.portal.matrixWorldNeedsUpdate = true; } else if (this.portal.visible) this.portal.visible = false;
   }

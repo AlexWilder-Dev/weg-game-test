@@ -14,7 +14,7 @@ import { Director } from './director.js';
 import { Gates } from './gates.js';
 
 const rnd = makeRng(31337);
-export const LEN0 = 62, LEN_MIN = 30, LEN_MAX = 150;
+export const LEN0 = 62, LEN_MIN = 30, LEN_MAX = 112;
 const CRUISE = 44;
 const NOPE = () => {};
 const STUB = new Proxy({}, { get: () => NOPE });
@@ -90,11 +90,14 @@ export class Game {
     this.ui.say('Dip the brush. Begin again.', 2.4); this.audio.cue('rise'); this.director.retry();
   }
 
+  bullet(k, secs) { this.slowmo = k; this.slowT = secs; }
+
   // ---------------------------------------------------------------- frame logic
   step(real) {
     real = Math.min(real, 0.05); this.real += real; this.clock += real;
     const I = this.input; I?.poll();
     if (this.stop > 0) this.stop -= real;
+    if (this.slowT > 0) this.slowT -= real; else this.slowmo = Math.min(1, (this.slowmo ?? 1) + real * 0.9);
     const wantStill = I?.still && this.playing && this.meter > 0.02 && !(this.stillLock && I.still);
     if (!I?.still) this.stillLock = false;
     this.still = damp(this.still, wantStill ? 1 : 0, 9, real);
@@ -209,7 +212,7 @@ export class Game {
     this.score += pts; this.freedN += n;
     if (total) { if (pct > this.bestRound) { this.bestRound = pct; this.bestPoly = normal(L); } this.gallery.push({ p: normal(L), k: pct, n: total, a: this.act }); if (this.gallery.length > 160) this.gallery.splice(1, 1); this.bestCount = Math.max(this.bestCount, total); }
     this.flow = Math.min(1, this.flow + (0.028 + 0.03 * total) * lerp(0.7, 1.25, L.round) + bul.length * 0.004); this.meter = Math.min(1, this.meter + 0.05 * total + 0.01 * bul.length + (perfect ? 0.12 : 0));
-    this.dragon.lenTarget = Math.min(LEN_MAX, this.dragon.lenTarget + n * 1.35 + nodes.length * 1.5 + (perfect ? 4 : 0));
+    this.dragon.lenTarget = Math.min(LEN_MAX, this.dragon.lenTarget + n * 0.95 + nodes.length * 1.2 + (perfect ? 3 : 0));
     this.pour(L.cx, L.cy, -18, 46 + 26 * total * (0.6 + L.round * 0.6) + (perfect ? 130 : 0));
     this.stop = Math.min(0.13, 0.03 + total * 0.008 + (perfect ? 0.05 : 0)); this.pulseFov = -(2 + Math.min(5, total)); this.shake = Math.max(this.shake, 0.18 + total * 0.03);
     this.audio.cue('circle', 1, { n: total, perfect }); this.ui.pop(this.screen(L.cx, L.cy), pct, perfect ? 'perfect' : pct >= 85 ? 'fine' : '', total, pts); this.ui.score(this.score); this.ui.chain(this.chain);
@@ -223,12 +226,12 @@ export class Game {
     for (let i = 0; i < (big ? 34 : 17); i++) { const a = rnd() * TAU, v = rnd.range(5, big ? 34 : 24), t = rnd(); this.particles.put(KIND.petal, f.x, f.y, f.z, Math.cos(a) * v, Math.sin(a) * v + 3, rnd.range(-6, 16), rnd.range(0.9, 2.1), rnd.range(0.35, 0.8), [lerp(A[0], B[0], t) * 1.1, lerp(A[1], B[1], t) * 1.1, lerp(A[2], B[2], t) * 1.1], { spin: rnd.range(-5, 5), drag: 1.7, grav: 5 }); }
     for (let i = 0; i < 7; i++) { const a = rnd() * TAU, v = rnd.range(8, 30); this.particles.put(KIND.spark, f.x, f.y, f.z, Math.cos(a) * v, Math.sin(a) * v, rnd.range(-4, 14), rnd.range(0.25, 0.6), rnd.range(0.5, 1.4), [1.5, 1.0, 0.4], { drag: 3 }); }
     this.particles.put(KIND.spark, f.x, f.y, f.z, 0, 0, 0, 0.35, f.r * 3.4, [1.5, 1.2, 0.7]);
-    const pal = [A, B, [1, 0.8, 0.35], [0.45, 0.85, 0.9]]; for (let i = 0; i < (big ? 3 : 1); i++) this.flock.add(f.x, f.y, f.z, pal[Math.floor(rnd() * pal.length)]);
+    const pal = [A, B, [1, 0.74, 0.26], [0.98, 0.95, 0.88], [0.2, 0.5, 0.72], [0.9, 0.2, 0.13]]; for (let i = 0; i < (big ? 3 : 1); i++) this.flock.add(f.x, f.y, f.z, pal[Math.floor(rnd() * pal.length)]);
     if (big) this.foes.drop(f.x, f.y, f.z, 3);
     this.audio.note(c.i, c.n, f.x / this.bx, big);
   }
   freedShot(s) { this.particles.put(KIND.spark, s.x, s.y, s.z, 0, 0, 0, 0.3, 1.6, [1.5, 1, 0.4]); if (s.kind === 0) { for (let i = 0; i < 3; i++) this.particles.put(KIND.petal, s.x, s.y, s.z, rnd.range(-9, 9), rnd.range(-9, 9), 3, 0.9, 0.4, this.world.season.leafB, { drag: 2 }); if (rnd() < 0.3) this.foes.drop(s.x, s.y, s.z, 1); } else this.drink(s); }
-  drink(s) { this.dragon.lenTarget = Math.min(LEN_MAX, this.dragon.lenTarget + 0.9); this.meter = Math.min(1, this.meter + 0.02); this.score += 20; this.dragon.fire(0.7); this.audio.cue('drop'); this.particles.put(KIND.spark, s.x, s.y, s.z, 0, 0, 0, 0.25, 1.8, [1.6, 1.1, 0.4]); }
+  drink(s) { this.dragon.lenTarget = Math.min(LEN_MAX, this.dragon.lenTarget + 0.8); this.meter = Math.min(1, this.meter + 0.02); this.score += 20; this.dragon.fire(0.7); this.audio.cue('drop'); this.particles.put(KIND.spark, s.x, s.y, s.z, 0, 0, 0, 0.25, 1.8, [1.6, 1.1, 0.4]); }
   struck(f) { this.score += 40; this.audio.cue('crack', f.x / this.bx); this.stop = 0.04; this.shake = Math.max(this.shake, 0.35); for (let i = 0; i < 16; i++) this.particles.put(KIND.ink, f.x, f.y, f.z, rnd.range(-22, 22), rnd.range(-22, 22), rnd.range(-5, 20), rnd.range(0.4, 0.9), rnd.range(0.4, 1.3), [0, 0, 0], { drag: 2, grav: 12 }); if (rnd() < 0.5) this.foes.drop(f.x, f.y, f.z, 1); }
   struckShot(s) { this.score += 10; this.meter = Math.min(1, this.meter + 0.01); this.audio.cue('drop'); for (let i = 0; i < 4; i++) this.particles.put(KIND.spark, s.x, s.y, s.z, rnd.range(-14, 14), rnd.range(-14, 14), 2, 0.35, 0.8, [1.5, 0.8, 0.3], { drag: 2 }); }
 

@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { TAU } from '../core/util.js';
 
-export const MASK = { blot: 0, fox: 1, oni: 2, daruma: 3, eel: 4, eye: 5, noh: 6, crow: 7 };
+export const MASK = { blot: 0, fox: 1, oni: 2, daruma: 3, eel: 4, eye: 5, noh: 6, seal: 7 };
 const C = 256, INK = 'rgb(255,0,0)', RED = 'rgb(0,255,0)', GOLD = 'rgb(0,0,255)', BASE = 'rgb(0,0,0)';
 
 export function maskAtlas() {
@@ -65,10 +65,12 @@ export function maskAtlas() {
     both(() => { line([[16, -16], [36, -26, 56, -14]], 7, INK); oval(35, -15, 9, 6, INK); oval(34, -58, 13, 6, INK); });
     shape([[-22, 58], [-8, 50, 0, 54], [8, 50, 22, 58], [0, 78, -22, 58]], RED); line([[-20, 60], [0, 65, 20, 60]], 4, INK); line([[-6, 28], [0, 33, 6, 28]], 5, INK);
   });
-  cell(MASK.crow, () => {
-    shape([[0, 118], [16, 40, 60, 14], [96, -20, 82, -66], [50, -108, 0, -104], [-50, -108, -82, -66], [-96, -20, -60, 14], [-16, 40, 0, 118]]);
-    shape([[0, 118], [15, 40, 26, 14], [0, -6, -26, 14], [-15, 40, 0, 118]], GOLD); line([[0, 12], [0, 108]], 4, INK);
-    both(() => { shape([[20, -28], [48, -58, 78, -44], [66, -14, 20, -28]], INK); oval(48, -36, 7, 7, RED); line([[14, -80], [40, -88, 62, -74]], 8, INK); line([[40, 14], [58, 2, 74, -12]], 5, RED); });
+  // The binding seal: a stamped disc with a broken circle struck through.
+  cell(MASK.seal, () => {
+    oval(0, 0, 112, 112, RED); x.strokeStyle = BASE; x.lineWidth = 9; x.beginPath(); x.arc(0, 0, 95, 0, TAU); x.stroke();
+    x.lineWidth = 17; x.beginPath(); x.arc(0, 0, 54, -1.15, 4.2); x.stroke();
+    line([[-46, -46], [-6, -14, 44, 46]], 19, BASE); line([[44, -50], [10, 0, -44, 46]], 14, BASE);
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; oval(Math.cos(a) * 77, Math.sin(a) * 77, 5, 5, BASE); }
   });
   const t = new THREE.CanvasTexture(cv);
   t.flipY = false; t.generateMipmaps = true; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8;
