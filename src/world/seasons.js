@@ -1,0 +1,67 @@
+// Five sheets of one scroll. Each has paper + ink for the forgotten world and a
+// full palette for the remembered one, plus the recipe its land is grown from.
+import { hex } from '../core/util.js';
+
+const H = hex;
+export const SEASONS = [
+  {
+    id: 'spring', kanji: '春', name: 'Spring', line: 'The river remembers',
+    paper: H(0xf0e8d8), ink: H(0x14141a),
+    skyTop: H(0x5fb2cf), skyHor: H(0xffdcc8), skyLow: H(0xf6e6dc),
+    sunDir: [-0.16, 0.1, -1], sunCol: [1.0, 0.42, 0.26], sunInk: H(0xd8331f), sunR: 0.13,
+    key: [1.08, 1.0, 0.9], shade: [0.5, 0.6, 0.82],
+    rockA: H(0x2c5a72), rockB: H(0xa9cfc0), mossA: H(0x2f7f72), mossB: H(0x9fd38a),
+    waterA: H(0x3fa9b5), waterB: H(0xbfe9dd), leafA: H(0xe0628a), leafB: H(0xffdfe6), pineA: H(0x1f6b63), pineB: H(0x86c97b),
+    fog: [1 / 640, 0.92, 2, 58], snow: 0, night: 0, aurora: 0, cloudSea: 0,
+    tree: 'blossom', petal: 'petal', alt: 30, bend: 0.5,
+    land: { near: 3, mid: 5, far: 4, tower: 0.5, cone: 0.35, tall: 1, islets: 5, trees: 1 },
+  },
+  {
+    id: 'summer', kanji: '夏', name: 'Summer', line: 'The storm holds its breath',
+    paper: H(0xdfe4e2), ink: H(0x0d1318),
+    skyTop: H(0x1e6d8c), skyHor: H(0xb4ead6), skyLow: H(0xbfe8da),
+    sunDir: [0.2, 0.2, -1], sunCol: [0.75, 0.9, 0.55], sunInk: H(0xd8331f), sunR: 0.095,
+    key: [1.05, 1.08, 0.95], shade: [0.34, 0.55, 0.68],
+    rockA: H(0x0f3f4e), rockB: H(0x6fb7a0), mossA: H(0x0f6b48), mossB: H(0x9be05a),
+    waterA: H(0x108a94), waterB: H(0x9ff0dc), leafA: H(0x128a4d), leafB: H(0xc9f06b), pineA: H(0x0c6b45), pineB: H(0x93dc55),
+    fog: [1 / 560, 0.95, 2, 74], snow: 0, night: 0, aurora: 0, cloudSea: 0,
+    tree: 'bamboo', petal: 'leaf', alt: 36, bend: 0.62,
+    land: { near: 5, mid: 6, far: 4, tower: 0.85, cone: 0.05, tall: 1.35, islets: 3, trees: 1.2 },
+  },
+  {
+    id: 'autumn', kanji: '秋', name: 'Autumn', line: 'Every leaf is a small fire',
+    paper: H(0xf1dfba), ink: H(0x21120d),
+    skyTop: H(0x8a5f9a), skyHor: H(0xffb95a), skyLow: H(0xffd092),
+    sunDir: [0.08, 0.075, -1], sunCol: [1.0, 0.5, 0.12], sunInk: H(0xc92a14), sunR: 0.17,
+    key: [1.16, 0.94, 0.74], shade: [0.6, 0.42, 0.66],
+    rockA: H(0x4d2a52), rockB: H(0xd99a6a), mossA: H(0x8f3a35), mossB: H(0xf0a63c),
+    waterA: H(0xb8604a), waterB: H(0xffd58a), leafA: H(0xc31f2b), leafB: H(0xffae35), pineA: H(0x6e3f2a), pineB: H(0xd89a3a),
+    fog: [1 / 680, 0.9, 2, 52], snow: 0, night: 0, aurora: 0, cloudSea: 0,
+    tree: 'maple', petal: 'maple', alt: 32, bend: 0.55,
+    land: { near: 3, mid: 5, far: 5, tower: 0.2, cone: 0.35, tall: 1.05, islets: 6, trees: 1.3 },
+  },
+  {
+    id: 'winter', kanji: '冬', name: 'Winter', line: 'Silver ink on a night without end',
+    paper: H(0x10172c), ink: H(0xd9dbd2),
+    skyTop: H(0x07102e), skyHor: H(0x2d5a86), skyLow: H(0x38618c),
+    sunDir: [-0.1, 0.24, -1], sunCol: [0.35, 0.5, 0.75], sunInk: H(0xf3ead2), sunR: 0.1,
+    key: [0.95, 1.05, 1.25], shade: [0.2, 0.28, 0.55],
+    rockA: H(0x14264e), rockB: H(0x7ba2d6), mossA: H(0x6f8fc4), mossB: H(0xf2f8ff),
+    waterA: H(0x12335f), waterB: H(0x86c5e8), leafA: H(0x5f83b8), leafB: H(0xf4f9ff), pineA: H(0x2b4f7c), pineB: H(0xeaf4ff),
+    fog: [1 / 700, 0.85, 2, 50], snow: 1, night: 1, aurora: 1, cloudSea: 0,
+    tree: 'fir', petal: 'snow', alt: 34, bend: 0.45,
+    land: { near: 3, mid: 5, far: 5, tower: 0.15, cone: 0.15, tall: 1.2, islets: 5, trees: 1.1 },
+  },
+  {
+    id: 'circle', kanji: '円', name: 'The Last Circle', line: 'Where the brush fell',
+    paper: H(0xf7f4ec), ink: H(0x08080b),
+    skyTop: H(0x3f97cf), skyHor: H(0xffd3a0), skyLow: H(0xfff0de),
+    sunDir: [0, 0.13, -1], sunCol: [1.0, 0.5, 0.25], sunInk: H(0xd92b17), sunR: 0.26,
+    key: [1.12, 1.03, 0.92], shade: [0.62, 0.66, 0.92],
+    rockA: H(0x38628c), rockB: H(0xe9c5b4), mossA: H(0x3f8f80), mossB: H(0xcfe89a),
+    waterA: H(0xf0b9a8), waterB: H(0xfffaf0), leafA: H(0xe5567f), leafB: H(0xffe4d2), pineA: H(0x2a7c6b), pineB: H(0xa8d98a),
+    fog: [1 / 760, 1, -6, 34], snow: 0, night: 0, aurora: 0, cloudSea: 1,
+    tree: 'pine', petal: 'petal', alt: 46, bend: 0.25,
+    land: { near: 0, mid: 1, far: 3, tower: 0.4, cone: 0.1, tall: 0.75, islets: 0, trees: 1 },
+  },
+];
