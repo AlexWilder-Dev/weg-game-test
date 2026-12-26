@@ -75,7 +75,6 @@ export class UI {
   }
   score(n) { this.scT = n; }
   chain(n) { const e = this.e.chain; e.textContent = n > 1 ? `${n} in a row` : ''; if (n > 1) { e.classList.remove('b'); void e.offsetWidth; e.classList.add('b'); } }
-  hurt() { this.root.classList.remove('hurt'); void this.root.offsetWidth; this.root.classList.add('hurt'); }
 
   // ---------------------------------------------------------------- the end
   results(g) {

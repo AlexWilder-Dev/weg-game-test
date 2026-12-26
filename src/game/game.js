@@ -17,7 +17,7 @@ import { BOSSES } from './bosses/index.js';
 
 const rnd = makeRng(31337);
 export const LEN0 = 62, LEN_MIN = 30, LEN_MAX = 112;
-const CRUISE = 44;
+const CRUISE = 44, TALL = 1.42; // tall screens stand further back
 const RING = { r: 12.3, y: 7.4, w: 0.96, len: 71, lag: 0.17 }; // the circle she draws on the title page
 const NOPE = () => {};
 const STUB = new Proxy({}, { get: () => NOPE });
@@ -40,7 +40,7 @@ export class Game {
     this.gates = new Gates(this.scene, this);
     this.director = new Director(this);
     this.camL = new THREE.Vector3(0, 4, 34); this.look = new THREE.Vector3(0, 0, -50); this.eye = new THREE.Vector3();
-    this.camD = 34; this.camDT = 34; this.bx = 30; this.by = 16; this.fov = 62;
+    this.camD = 34; this.camDT = 34; this.bx = 30; this.by = 16; this.top = 17.5; this.fov = 62;
     this.blooms = U.uBloom.value.map((v) => ({ v, r: 0, to: 0, front: 0 })); this.bi = 0;
     this.s = 0; this.speed = 12; this.speedT = 12; this.clock = 0; this.time = 0; this.real = 0;
     this.px = 0; this.py = 0; this.mode = 'title'; this.boss = null; this.opts = { mercy: 1, shake: 1 };
@@ -149,7 +149,7 @@ export class Game {
       I.dx = I.dy = 0;
       if (I.take('dash') && this.playing) this.dash();
     }
-    if (!this.held) { this.px = clamp(this.px, -this.bx, this.bx); this.py = clamp(this.py, -this.by, this.by + 1.5); }
+    if (!this.held) { this.px = clamp(this.px, -this.bx, this.bx); this.py = clamp(this.py, -this.by, this.top); }
     const z = this.dashing;
     d.step(me, this.px, this.py, 0, z ? { k: 17, vmax: 170 } : { k: 9.2, vmax: 84, drift: this.held ? 0.7 : null });
     this.pearl.group.position.set(damp(this.pearl.group.position.x, this.px, 40, real), damp(this.pearl.group.position.y, this.py, 40, real), 0.6);
@@ -161,7 +161,7 @@ export class Game {
 
   follow(real) {
     const p = this.held ? this.fin.sun : this.dragon.pos, c = this.camL, title = this.mode === 'title', k = title ? 0 : 1;
-    const asp = this.pipe.cssW / this.pipe.cssH, fit = title ? Math.max(34, 15.8 / (Math.tan((this.fov * Math.PI) / 360) * asp)) : this.camDT * (asp < 0.8 ? 1.22 : 1); this.camD = damp(this.camD, fit, title && this.real < 0.5 ? 60 : 1.6, real);
+    const asp = this.pipe.cssW / this.pipe.cssH, fit = title ? Math.max(34, 15.8 / (Math.tan((this.fov * Math.PI) / 360) * asp)) : this.camDT * (asp < 0.8 ? TALL : 1); this.camD = damp(this.camD, fit, title && this.real < 0.5 ? 60 : 1.6, real);
     c.x = damp(c.x, p.x * 0.3 * k, 4.2, real); c.y = damp(c.y, 3.6 + (p.y * 0.27 - 0.4) * k, 4.2, real); c.z = this.camD - (title ? 0 : 0);
     // Look a little way into the turn.
     this.world.path.pos(this.s + 130, _v).applyMatrix4(_m.copy(this.rail.matrix).invert());
@@ -248,14 +248,13 @@ export class Game {
   dash() {
     if (this.dashCd > 0) return; this.dashT = 0.3; this.dashCd = 0.62; this.inv = Math.max(this.inv, 0.42); this.audio.cue('dash'); this.dragon.fire(0.8);
     const d = this.dragon.pos, dx = this.px - d.x, dy = this.py - d.y, l = Math.hypot(dx, dy); if (l < 9 && l > 0.5) { this.px += (dx / l) * 6; this.py += (dy / l) * 6; }
-    this.ui.used?.('dash');
   }
   wake() { const f = this.dragon.at(rnd() * 14); for (let i = 0; i < 2; i++) this.particles.put(KIND.spark, f.x + rnd.range(-1, 1), f.y + rnd.range(-1, 1), f.z, rnd.range(-4, 4), rnd.range(-4, 4), rnd.range(6, 24), rnd.range(0.25, 0.6), rnd.range(0.5, 1.2), [1.5, 0.62, 0.18], { drag: 1 }); }
 
   hurt(x, y, by, dmg = 13) {
     if (this.inv > 0 || !this.playing || this.fin) return false;
     const k = [0.55, 1, 1.35][this.opts.mercy] ?? 1; this.inv = 1.7; this.dragon.lenTarget -= dmg * k; this.flow = Math.max(this.flowFloor, this.flow - 0.13); this.chain = 0; this.splat = 1; this.shake = 1; this.stop = 0.07;
-    this.audio.cue('hurt'); this.flock.scatter(0.55); this.ui.chain(0); this.ui.hurt?.(); this.dragon.fire(-1.1);
+    this.audio.cue('hurt'); this.flock.scatter(0.55); this.ui.chain(0); this.dragon.fire(-1.1);
     const p = this.dragon.pos; for (let i = 0; i < 26; i++) this.particles.put(KIND.ink, p.x, p.y, p.z, rnd.range(-28, 28), rnd.range(-24, 28), rnd.range(-6, 24), rnd.range(0.5, 1.2), rnd.range(0.5, 1.9), [0, 0, 0], { drag: 1.8, grav: 16 });
     return true;
   }
@@ -281,7 +280,7 @@ export class Game {
   // ---------------------------------------------------------------- picture
   resize(w, h, ratio) {
     this.pipe.setSize(w, h, ratio); const a = w / h; this.cam.aspect = a; this.fov = a < 0.8 ? 74 : a < 1.25 ? 68 : 62; this.cam.fov = this.fov; this.cam.updateProjectionMatrix();
-    const D = 34 * (a < 0.8 ? 1.22 : 1), hh = Math.tan((this.fov * Math.PI) / 360) * D; this.by = Math.min(17, hh * 0.8); this.bx = Math.min(33, hh * a * 0.9);
+    const D = 34 * (a < 0.8 ? TALL : 1), hh = Math.tan((this.fov * Math.PI) / 360) * D; this.by = Math.min(17, hh * 0.8); this.bx = Math.min(33, hh * a * 0.9); this.top = a < 0.8 ? Math.min(24, hh * 0.66) : this.by + 1.5;
   }
   draw(real) {
     const f = this.pipe.fx, S = SEASONS[this.world.index];

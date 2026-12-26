@@ -5,7 +5,7 @@ import { Sound } from './audio/sound.js';
 import { clamp, damp } from './core/util.js';
 
 const $ = (id) => document.getElementById(id), canvas = $('c'), load = $('load');
-const dev = new URLSearchParams(location.search).has('dev');
+const query = new URLSearchParams(location.search), dev = query.has('dev'); // ?dev steps by hand, ?peek runs live with the game exposed
 const say = (t) => { load.classList.add('stop'); load.querySelector('p').textContent = t; };
 
 function probe() {
@@ -37,8 +37,8 @@ async function boot() {
   // ---------------------------------------------------------------- flow of the evening
   let paused = false, ended = false;
   const cursor = () => canvas.classList.toggle('fly', game.mode !== 'title' && !paused && !ended);
-  const toTitle = () => { paused = ended = false; ui.show('end', false); ui.show('pause', false); game.title(); ui.title(true); audio.title(); cursor(); };
-  const begin = (i) => { audio.start(); if (game.mode !== 'title') return; ui.title(false); ui.show('pause', false); game.start(i); cursor(); canvas.focus?.(); };
+  const toTitle = () => { paused = ended = false; audio.hold(false); ui.show('end', false); ui.show('pause', false); game.title(); ui.title(true); audio.title(); cursor(); };
+  const begin = (i) => { audio.start(); audio.hold(false); if (game.mode !== 'title') return; ui.title(false); ui.show('pause', false); game.start(i); cursor(); canvas.focus?.(); };
   const pause = (v) => { if (v === paused || game.mode === 'title' || ended) return; paused = v; if (v) { ui.settings(false); audio.hold(true); } else { ui.show('pause', false); audio.hold(false); input.take('dash'); } cursor(); };
   Object.assign(ui.on, {
     begin, pause: () => pause(true), resume: () => (game.mode === 'title' ? ui.show('pause', false) : pause(false)), quit: toTitle, new: toTitle,
@@ -70,6 +70,7 @@ async function boot() {
     ui.update(d);
   }
   ui.fire('options', ui.opt); toTitle();
+  if (query.has('peek')) window.__enso = { game, ui, audio, input };
 
   if (dev) { window.__enso = { game, ui, audio, input, tick, begin, pause, fit, run: (s, f = 60) => { const n = s * f; for (let i = 0; i < n; i++) { tick(1 / f); if (i > n - 90) { game.dragon.skin(game.eye); game.boss?.d?.skin(game.eye); game.flock.update(1 / f, game.dragon, game.time); } } }, draw: () => game.draw(1 / 60) }; load.remove(); window.ready = true; return; }
 
