@@ -29,7 +29,7 @@ export class Sound {
 
   // Carve the instruments a few at a time so the title never hitches.
   async prepare() {
-    const v = this.v, set = (k, f) => () => { const r = f(); v[k] = buffer(r instanceof Float32Array ? [r] : r); };
+    const v = this.v, set = (k, f) => [k, f];
     this.jobs = [
       ...[38, 45, 52, 59, 66, 73, 80, 87].map((m) => set('koto' + m, () => pluck(m, { secs: m < 50 ? 3 : m < 70 ? 2.5 : 1.8, t60: m < 50 ? 3.4 : m < 70 ? 2.6 : 1.7, bright: lerp(0.62, 0.5, (m - 38) / 50) }))),
       set('taiko', () => drum({ f0: 128, f1: 70, t: 0.44, slap: 0.62, slapF: 1200, secs: 1 })), set('chu', () => drum({ f0: 190, f1: 104, drop: 0.03, t: 0.42, slap: 0.6, slapF: 1500, secs: 0.8 })), set('shime', () => drum({ f0: 420, f1: 318, drop: 0.012, t: 0.13, slap: 0.9, slapF: 4200, slapT: 0.012, secs: 0.3, drive: 1.2 })),
@@ -43,8 +43,12 @@ export class Sound {
       set('roar', () => { const n = Math.floor(1.9 * SR), o = new Float32Array(n), a = sweep(1.9, (t) => [lerp(760, 300, t), 1], 1.6); let ph = 0; for (let i = 0; i < n; i++) { const t = i / n, f = lerp(92, 46, t ** 0.6) * (1 + 0.04 * Math.sin(i / 900)); ph += f / SR; const saw = (ph % 1) * 2 - 1, am = 0.55 + 0.45 * Math.sin(ph * TAU * 0.5); o[i] = Math.tanh((saw * 1.1 + a[i] * 2.4 * am) * 1.6) * Math.min(1, t * 12) * (1 - t) ** 1.3 * 0.8; } return o; }),
       set('wind', () => loopNoise(7, (t) => [380 + 240 * Math.sin(t * TAU * 2) + 120 * Math.sin(t * TAU * 5), 0.65 + 0.35 * Math.sin(t * TAU * 3 + 1)], 2.2)), set('rain', () => loopNoise(4, () => [4200, 1], 0.5)), set('breath', () => loopNoise(2.4, () => [1500, 1], 0.5)),
       set('uguisu', warbler), set('semi', cicada), set('mushi', cricket), set('chime', () => bell(93, 2.6, { parts: [[1, 1, 2.4], [2.76, 0.5, 1.1], [5.4, 0.2, 0.4]], beat: 2.2 })), 
-    ]; this.jobs.splice(3, 0, set('hall', () => room(3.4)));
-    for (const j of this.jobs) { j(); if (this.ctx && !this.conv.buffer && v.hall) this.conv.buffer = v.hall; if (!this.sync) await new Promise((r) => setTimeout(r, this.gap ?? 24)); }
+      set('hall', () => room(3.4)),
+    ];
+    // What is heard first is made first.
+    const first = ['koto52', 'koto66', 'koto73', 'hall', 'brush', 'rin', 'bigbell', 'taiko', 'paper', 'koto59', 'koto80', 'koto45', 'whoosh', 'hyo', 'wind', 'rain', 'breath'], rank = (k) => (first.indexOf(k) + 1 || 99); this.jobs.sort((a, b) => rank(a[0]) - rank(b[0]));
+    let t = performance.now(); const rest = async () => { if (performance.now() - t < 5) return; await new Promise((r) => setTimeout(r, this.gap ?? (this.ctx ? 5 : 14))); t = performance.now(); };
+    for (const [k, make] of this.jobs) { let r = make(); if (r.next) { let q; while (!(q = r.next()).done) await rest(); r = q.value; } v[k] = buffer(r instanceof Float32Array ? [r] : r); if (k === 'hall' && this.ctx) this.conv.buffer = v.hall; if (k === 'breath') this.beds(); await rest(); }
     this.jobs = null; this.beds();
   }
 
@@ -134,8 +138,8 @@ export class Sound {
     // The tune: koto alone while the page is bare, then the flute takes it up.
     if (s === 0 && b8 === 0) { this.mel = []; let at = 0; for (const [d, len] of part) { this.mel.push([Math.round(at * 4), d, len]); at += len; } }
     if (this.mel) for (const [at, d, len] of this.mel) if (at === b8 * 16 + s && d !== null) {
-      const cyc = Math.floor(bar / 8) % 4, sing = M === 'bloom' || M === 'calm' || (M === 'season' && E > 0.46 && cyc !== 1), solo = M === 'title' || M === 'end' || (M === 'season' && (E < 0.5 || cyc === 1)), hi = this.act === 2 || this.act === 3 ? 2 : 1;
-      if (sing) { const m = this.deg(d, hi); if (len >= 1.5 && r() < 0.4) { this.flute(this.deg(d + 1, hi), t, 0.09, 0.13, this.last); this.flute(m, t + 0.085, len * q - 0.085, 0.25, this.deg(d + 1, hi)); } else this.flute(m, t + hum, len * q, 0.25, this.last); this.last = m; if (M === 'bloom') { this.koto(m + 12, t, 0.2, { pan: -0.3 }); this.koto(m, t, 0.22, { pan: -0.2 }); } } else this.last = null;
+      const cyc = Math.floor(bar / 8) % 4, sing = M === 'bloom' || M === 'calm' || (M === 'season' && E > 0.46 && cyc !== 1), solo = M === 'title' || M === 'end' || (M === 'season' && (E < 0.5 || cyc === 1)), hi = this.act === 2 || this.act === 3 ? 2 : 1, loud = hi > 1 ? 0.165 : 0.24;
+      if (sing) { const m = this.deg(d, hi); if (len >= 1.5 && r() < 0.4) { this.flute(this.deg(d + 1, hi), t, 0.09, loud * 0.55, this.last); this.flute(m, t + 0.085, len * q - 0.085, loud, this.deg(d + 1, hi)); } else this.flute(m, t + hum, len * q, loud, this.last); this.last = m; if (M === 'bloom') { this.koto(m + 12, t, 0.2, { pan: -0.3 }); this.koto(m, t, 0.22, { pan: -0.2 }); } } else this.last = null;
       if (solo) { const m = this.deg(d, this.act === 2 ? 2 : 1), g = M === 'season' ? lerp(0.56, 0.34, E) : 0.55; this.koto(m, t + hum, g, { pan: 0.12, send: 0.4 }); if (len >= 2 && r() < 0.6) { this.koto(m, t + q * len * 0.5, g * 0.34, { pan: 0.12, send: 0.5 }); this.koto(m, t + q * len * 0.5 + 0.09, g * 0.22, { pan: 0.12, send: 0.5 }); } }
     }
 

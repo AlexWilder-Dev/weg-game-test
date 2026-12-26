@@ -9,6 +9,7 @@ export function bot(g, skill = 1) {
     const out = [], e = g.eye;
     for (const f of g.foes.list) if (!f.caught && f.g.t > 0.4 && f.z > -110 && f.z < 4 && f.type !== 'thorn' && f.state !== 'dive') { const [x, y, k] = project(f.x, f.y, f.z, e); out.push({ x, y, r: f.r * k, w: 1 }); }
     if (g.boss) for (const n of g.boss.nodes) if (n.alive && !n.closed) { const [x, y, k] = project(n.x, n.y, n.z, e); out.push({ x, y, r: n.r * k, w: 2 }); }
+    if (g.guide?.r) out.push({ x: g.guide.x, y: g.guide.y, r: g.guide.r - 2.4, w: 3 }); // the last circle
     return out;
   };
   return (dt) => {

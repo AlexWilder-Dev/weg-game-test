@@ -55,8 +55,8 @@ export function compose(cv, g) {
     placed.push([...best.q, R]); const [px, py] = best.q, T = TINT[c.a] || TINT[0], P = []; for (let i = 0; i < c.p.length; i += 2) P.push([px + c.p[i] * R, py - c.p[i + 1] * R]);
     blossom(x, P, px, py, R, T, c, r);
   }
-  // A few petals already on the wind.
-  for (let i = 0; i < 46; i++) { const T = TINT[Math.floor(r() * 5)], px = r.range(30, W - 30), py = lerp(700, 1540, r() ** 0.7), s = r.range(4, 10); if (Math.hypot(px - 600, py - 560) < 400) continue; x.save(); x.translate(px, py); x.rotate(r() * TAU); x.globalAlpha = r.range(0.35, 0.8); x.fillStyle = T[r() < 0.5 ? 0 : 1]; x.beginPath(); x.ellipse(0, 0, s, s * 0.52, 0, 0, TAU); x.fill(); x.restore(); }
+  // A few petals already on the wind, clear of the last circle, the words and the seal.
+  for (let i = 0; i < 46; i++) { const T = TINT[Math.floor(r() * 5)], px = r.range(30, W - 30), py = lerp(700, 1540, r() ** 0.7), s = r.range(4, 10); if (Math.hypot(px - 600, py - 560) < 400 || (py > 1430 && px < 900) || (py > 1320 && px > 1010)) continue; x.save(); x.translate(px, py); x.rotate(r() * TAU); x.globalAlpha = r.range(0.35, 0.8); x.fillStyle = T[r() < 0.5 ? 0 : 1]; x.beginPath(); x.ellipse(0, 0, s, s * 0.52, 0, 0, TAU); x.fill(); x.restore(); }
   x.fillStyle = INK; x.textBaseline = 'alphabetic'; x.font = '700 30px "Shippori Mincho", serif'; x.letterSpacing = '7px'; x.fillText('ENSŌ', 74, 1492); x.letterSpacing = '0.6px'; x.font = '500 23px "Shippori Mincho", serif';
   const d = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' }); x.fillText(`Last circle ${sig.k}% round   ·   ${g.circles} circles drawn   ·   ${d}`, 74, 1530);
   seal(x, '円相', 1052, 1396, 76); void glyph;

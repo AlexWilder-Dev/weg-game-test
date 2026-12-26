@@ -70,7 +70,9 @@ body { font: 500 17px/1.5 'Shippori Mincho', 'Hiragino Mincho ProN', Georgia, se
 #ui #begin:hover { background: #d63322; transform: translateY(-2px); box-shadow: 0 5px 0 #7d150c, 0 14px 30px rgba(60, 20, 10, .3); }
 #ui #begin:active { transform: translateY(3px); box-shadow: 0 0 0 #7d150c; }
 #title nav { display: flex; gap: clamp(4px, 1vw, 16px); margin-top: clamp(20px, 5vh, 46px); }
-#title nav button { padding: 4px 6px; display: flex; flex-direction: column; align-items: center; font-size: 32px; line-height: 1; opacity: .78; transition: .2s; text-shadow: 0 0 6px var(--paper), 0 0 14px var(--paper); }
+#title nav { position: relative; }
+#title nav::before { content: ''; position: absolute; z-index: -1; inset: -22px -44px -20px; background: radial-gradient(closest-side, color-mix(in srgb, var(--paper) 78%, transparent) 40%, color-mix(in srgb, var(--paper) 40%, transparent) 72%, transparent); }
+#title nav button { padding: 4px 6px; display: flex; flex-direction: column; align-items: center; font-size: 32px; line-height: 1; opacity: .9; transition: .2s; text-shadow: 0 0 6px var(--paper), 0 0 14px var(--paper); }
 #title nav svg { filter: drop-shadow(0 0 5px var(--paper)); }
 #title nav em { font: 500 15px/1.6 'Shippori Mincho', serif; white-space: nowrap; }
 #title nav button:hover { opacity: 1; color: var(--red); transform: translateY(-3px); }

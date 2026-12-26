@@ -131,6 +131,11 @@ float inScale(vec2 g, float r, out vec2 q){ float o = mod(r, 2.) * .5; float c =
   emit = 0.;`,
 };
 
+// Two passes of a running mean: a hairpin becomes a bend the body can follow.
+const SUM = new Float64Array((RINGS + 1) * 3), MID = new Float32Array(RINGS * 3), RAW = new Float32Array(RINGS * 3);
+function pass(a, b, w) { for (let i = 0; i < RINGS * 3; i++) SUM[i + 3] = SUM[i] + a[i]; for (let i = 0; i < RINGS; i++) { const h = Math.min(w, i, RINGS - 1 - i), k = 1 / (2 * h + 1), p = (i + h + 1) * 3, m = (i - h) * 3, o = i * 3; b[o] = (SUM[p] - SUM[m]) * k; b[o + 1] = (SUM[p + 1] - SUM[m + 1]) * k; b[o + 2] = (SUM[p + 2] - SUM[m + 2]) * k; } }
+function ease(src, out, w) { pass(src, MID, w); pass(MID, out, w); }
+
 export class Dragon {
   constructor(parent, C = VERMILION, opts = {}) {
     this.C = C;
@@ -245,7 +250,8 @@ export class Dragon {
 
   // Everything below only matters when a frame is actually drawn.
   skin(cam) {
-    const { c, T, B, N, ds } = this, t = this.t, D = this.disp || (this.disp = new Float32Array(RINGS * 3));
+    const { T, B, N, ds } = this, t = this.t, D = this.disp || (this.disp = new Float32Array(RINGS * 3)), c = this.eased || (this.eased = new Float32Array(RINGS * 3));
+    ease(this.c, c, Math.max(1, Math.round(1.6 / ds)));
     for (let i = 0; i < RINGS; i++) { // swim + dip beneath the viewer
       const a = i * ds, o = i * 3, i0 = Math.max(0, i - 2) * 3, i1 = Math.min(RINGS - 1, i + 2) * 3;
       let tx = c[i0] - c[i1], ty = c[i0 + 1] - c[i1 + 1], tz = c[i0 + 2] - c[i1 + 2]; const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
@@ -254,12 +260,17 @@ export class Dragon {
       const sl = Math.hypot(tx, ty) + 0.25, sx = -ty / sl, sy = tx / sl, z = c[o + 2], dip = this.dip * smooth(9, 32, z);
       D[o] = c[o] + sx * s + (Math.abs(tz) > 0.8 ? s : 0) * 0.8 + Math.sign(c[o] || 1) * dip * 3; D[o + 1] = c[o + 1] + sy * s - dip * 17; D[o + 2] = z + w;
     }
+    // Directions, averaged along the body. Where they cancel the line has doubled back,
+    // so turn through depth there: the fold gets a round end instead of a cut one.
+    for (let i = 0; i < RINGS; i++) { const o = i * 3, i0 = Math.max(0, i - 1) * 3, i1 = Math.min(RINGS - 1, i + 1) * 3, ex = D[i0] - D[i1], ey = D[i0 + 1] - D[i1 + 1], ez = D[i0 + 2] - D[i1 + 2], l = Math.hypot(ex, ey, ez) || 1; RAW[o] = ex / l; RAW[o + 1] = ey / l; RAW[o + 2] = ez / l; }
+    pass(RAW, T, Math.max(2, Math.round((1.3 * this.R) / ds)));
     const bp = this.bp, bn = this.bn, W = SIDES + 1;
-    for (let i = 0; i < RINGS; i++) {
-      const o = i * 3, i0 = Math.max(0, i - 1) * 3, i1 = Math.min(RINGS - 1, i + 1) * 3;
-      let tx = D[i0] - D[i1], ty = D[i0 + 1] - D[i1 + 1], tz = D[i0 + 2] - D[i1 + 2]; let l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
-      let bx = 0, by = 0.6, bz = 0.8; let q = bx * tx + by * ty + bz * tz; bx -= tx * q; by -= ty * q; bz -= tz * q; l = Math.hypot(bx, by, bz) || 1; bx /= l; by /= l; bz /= l;
-      const nx = ty * bz - tz * by, ny = tz * bx - tx * bz, nz = tx * by - ty * bx;
+    for (let i = 0, bx = 0, by = 0.6, bz = 0.8; i < RINGS; i++) {
+      const o = i * 3; let tx = T[o], ty = T[o + 1], tz = T[o + 2], l = Math.hypot(tx, ty, tz); tz -= 1 - l; l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
+      // Carry the last ring's frame along the line, then let its back settle upwards.
+      let q = bx * tx + by * ty + bz * tz; bx -= tx * q; by -= ty * q; bz -= tz * q; l = Math.hypot(bx, by, bz) || 1; bx /= l; by /= l; bz /= l;
+      let nx = ty * bz - tz * by, ny = tz * bx - tx * bz, nz = tx * by - ty * bx; q = 0.6 * ty + 0.8 * tz; const ux = -tx * q, uy = 0.6 - ty * q, uz = 0.8 - tz * q, sure = Math.hypot(ux, uy, uz);
+      const an = Math.atan2(ux * nx + uy * ny + uz * nz, ux * bx + uy * by + uz * bz) * (i ? Math.min(1, 0.34 * ds * sure) : 1), cw = Math.cos(an), sw = Math.sin(an); bx = bx * cw + nx * sw; by = by * cw + ny * sw; bz = bz * cw + nz * sw; nx = ty * bz - tz * by; ny = tz * bx - tx * bz; nz = tx * by - ty * bx;
       T[o] = tx; T[o + 1] = ty; T[o + 2] = tz; B[o] = bx; B[o + 1] = by; B[o + 2] = bz; N[o] = nx; N[o + 1] = ny; N[o + 2] = nz;
       const r = this.radius(i * ds);
       for (let j = 0; j <= SIDES; j++) {

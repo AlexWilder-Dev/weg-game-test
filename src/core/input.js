@@ -2,7 +2,7 @@
 // are you dashing or holding still.
 export class Input {
   constructor(el) {
-    this.el = el; this.mode = 'mouse'; this.nx = 0; this.ny = 0; this.ax = 0; this.ay = 0; this.dx = 0; this.dy = 0;
+    this.el = el; this.mode = matchMedia('(pointer: coarse)').matches ? 'touch' : 'mouse'; this.nx = 0; this.ny = 0; this.ax = 0; this.ay = 0; this.dx = 0; this.dy = 0;
     this.dash = false; this.still = false; this.pause = false; this.go = false; this.keys = new Set(); this.touches = new Map(); this.btnStill = false; this.mouseStill = false;
     const on = (t, e, f, o) => t.addEventListener(e, f, o);
     on(window, 'pointermove', (e) => { if (e.pointerType === 'touch') return this.drag(e); this.mode = 'mouse'; this.mouse(e); });

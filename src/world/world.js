@@ -264,7 +264,7 @@ export class World {
     pools.forEach((p) => p.begin());
     const order = [...this.chunks.keys()].sort((a, b) => a - b);
     for (const c of order) {
-      const d = c - c0, ch = this.chunks.get(c), near = d <= NEAR, mirror = d <= NEAR + 1 && !this.season.cloudSea;
+      const d = c - c0, ch = this.chunks.get(c), near = d <= (this.near ?? NEAR), mirror = d <= NEAR + 1 && !this.season.cloudSea;
       for (const { K, inst, far } of ch.peaks) { (near && !far ? K.pHi : K.pLo).put(inst); if (mirror && !far) K.pM.put(inst); }
       ch.crowns.forEach((o, i) => { const p = this.crowns[i % 3]; p.p.put(o); if (d <= NEAR && !this.season.cloudSea) p.m.put(o); });
       if (d <= NEAR + 3) ch.pines.forEach((o, i) => this.pines[i % 2].put(o));

@@ -2,6 +2,7 @@ import { Game } from './game/game.js';
 import { UI } from './ui/ui.js';
 import { Input } from './core/input.js';
 import { Sound } from './audio/sound.js';
+import { LADDER, Pace } from './render/pace.js';
 import { clamp, damp } from './core/util.js';
 
 const $ = (id) => document.getElementById(id), canvas = $('c'), load = $('load');
@@ -23,19 +24,16 @@ async function boot() {
   const game = new Game({ canvas, ui, audio, input, tier: { mobile: hw.mobile, msaa: hw.soft ? 0 : hw.mobile ? 2 : 4, shafts: !hw.soft } });
 
   // ---------------------------------------------------------------- resolution
-  // Aim for a full frame rate; trade pixels for it, never motion.
-  let scale = 1, slow = 0, good = 0, cap = 1;
+  const pace = new Pace(); let dirty = true;
   const base = () => { const q = ui.opt.quality, d = window.devicePixelRatio || 1, px = innerWidth * innerHeight, most = q === 'high' ? 6e6 : q === 'low' ? 1.1e6 : hw.mobile ? 1.7e6 : 2.9e6, want = q === 'high' ? Math.min(d, 2) : q === 'low' ? 0.8 : Math.min(d, hw.mobile ? 1.6 : 1.5); return hw.soft ? 0.4 : Math.min(want, Math.sqrt(most / px)); };
-  const fit = () => { game.resize(innerWidth, innerHeight, base() * scale); dirty = true; };
-  let dirty = true, avg = 1 / 60;
-  function adapt(d) {
-    if (ui.opt.quality === 'high' || hw.soft || d > 0.09) return;
-    avg += (d - avg) * 0.06; slow = avg > 1 / 50 ? slow + d : 0; good = avg < 1 / 57 ? good + d : 0;
-    if (slow > 0.7 && scale > 0.5) { cap = Math.max(0.5, scale * 0.94); scale = Math.max(0.5, scale * (avg > 1 / 36 ? 0.74 : 0.86)); slow = good = 0; avg = 1 / 60; fit(); } else if (good > 14 && scale < cap - 0.02) { scale = Math.min(cap, scale * 1.08); good = 0; fit(); }
-  }
+  const fit = () => {
+    const [scale, less] = LADDER[pace.rung], drop = hw.soft || ui.opt.quality === 'low' ? 2 : less, p = game.pipe; p.samples = [hw.mobile ? 2 : 4, 2, 0][drop]; p.shafts = drop < 2; game.world.near = drop === 2 || hw.mobile ? 2 : 4;
+    game.resize(innerWidth, innerHeight, base() * scale); dirty = true;
+  };
+  const adapt = (d) => { if (ui.opt.quality !== 'high' && !hw.soft && !audio.jobs && pace.tick(d)) fit(); };
 
   // ---------------------------------------------------------------- flow of the evening
-  let paused = false, ended = false;
+  let paused = false, ended = false, was = null;
   const cursor = () => canvas.classList.toggle('fly', game.mode !== 'title' && !paused && !ended);
   const toTitle = () => { paused = ended = false; audio.hold(false); ui.show('end', false); ui.show('pause', false); game.title(); ui.title(true); audio.title(); cursor(); };
   const begin = (i) => { audio.start(); audio.hold(false); if (game.mode !== 'title') return; ui.title(false); ui.show('pause', false); game.start(i); cursor(); canvas.focus?.(); };
@@ -44,7 +42,7 @@ async function boot() {
     begin, pause: () => pause(true), resume: () => (game.mode === 'title' ? ui.show('pause', false) : pause(false)), quit: toTitle, new: toTitle,
     again: () => { const i = game.act; paused = false; ui.show('pause', false); audio.hold(false); game.title(); ui.title(false); game.start(i); cursor(); },
     still: (v) => (input.btnStill = v),
-    options: (o) => { game.opts.mercy = o.mercy; game.opts.shake = o.shake; audio.volume(o.music, o.sfx); scale = cap = 1; const p = game.pipe; p.samples = hw.soft ? 0 : o.quality === 'low' ? 0 : hw.mobile ? 2 : 4; p.shafts = !hw.soft && o.quality !== 'low'; fit(); },
+    options: (o) => { game.opts.mercy = o.mercy; game.opts.shake = o.shake; audio.volume(o.music, o.sfx); if (o.quality !== was) { was = o.quality; pace.reset(); fit(); } },
     save: (b) => keep(b),
   });
   game.onEnd = () => { ended = true; cursor(); };
@@ -77,7 +75,7 @@ async function boot() {
   let last = performance.now(), shown = false;
   function frame(now) {
     requestAnimationFrame(frame); const raw = (now - last) / 1000; last = now; if (document.hidden) return;
-    const d = clamp(raw, 0.001, 0.07); tick(d); if (!paused || dirty) { game.draw(paused ? 0 : d); dirty = false; } if (!paused) adapt(raw);
+    const d = clamp(raw, 0.001, 0.07); tick(d); if (!paused) adapt(raw); if (!paused || dirty) { dirty = false; game.draw(paused ? 0 : d); } // resizing clears the canvas, so it comes before the drawing
     if (!shown) { shown = true; load.classList.add('gone'); setTimeout(() => load.remove(), 1300); }
   }
   requestAnimationFrame((t) => { last = t; frame(t); });

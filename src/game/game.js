@@ -287,7 +287,7 @@ export class Game {
     this.world.update(this.s, this.dt || 0, this.cam.position);
     this.dragon.skin(this.eye); this.flock.update(this.dt || 0, this.dragon, this.time); this.foes.draw(); this.boss?.draw(this.eye); this.fin?.draw(this.eye); if (this.warm) { this.warm = false; this.pipe.renderer.compile(this.scene, this.cam); } this.gates.draw(); this.particles.flush();
     const vis = this.inv > 0 && !this.dashing && this.inv < 1.65 ? 0.62 + 0.38 * Math.sin(this.real * 34) : 1; this.dragon.setU('uFade', this.dead ? Math.max(0, 1 - this.deadT * 1.1) : vis); this.dragon.setU('uHurt', Math.max(0, this.inv - 1.45) * 2.4);
-    this.pearl.u.uMeter.value = this.meter; this.pearl.u.uStill.value = this.still; this.pearl.u.uK.value = damp(this.pearl.u.uK.value, this.dead ? 0 : 1, 6, real);
+    this.hint.u.uS.value = this.pipe.h / 720; this.pearl.u.uMeter.value = this.meter; this.pearl.u.uStill.value = this.still; this.pearl.u.uK.value = damp(this.pearl.u.uK.value, this.dead ? 0 : 1, 6, real);
     U.uReveal.value = clamp(this.reveal, 0, 1.4);
     f.splat = this.splat * 0.72; f.fadeIn = this.fade; f.still = this.still; f.rush = damp(f.rush, this.dashing ? 1 : (this.speed - 60) * 0.012 > 0 ? (this.speed - 60) * 0.012 : 0, 8, real);
     f.shaftK = this.flowS * (S.night ? 0.25 : 0.55); f.bloomK = S.night ? 0.95 : 0.78; f.flash = Math.max(Math.max(0, this.bolt - 0.72) * 0.5, this.white * this.white); f.gray = this.dead ? 0.6 : 0; f.vig = lerp(0.5, 0.85, this.still);

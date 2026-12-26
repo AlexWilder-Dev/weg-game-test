@@ -165,9 +165,10 @@ export class Hint {
     this.n = 40;
     const g = new THREE.BufferGeometry(); this.p = new Float32Array(this.n * 3); g.setAttribute('position', new THREE.BufferAttribute(this.p, 3).setUsage(THREE.DynamicDrawUsage));
     const id = new Float32Array(this.n); for (let i = 0; i < this.n; i++) id[i] = i / this.n; g.setAttribute('id', new THREE.BufferAttribute(id, 1));
-    this.u = { uA: { value: 0 }, uC: { value: new THREE.Vector3(1.6, 1.2, 0.5) } };
-    const m = preserveDepth(mat({ uniforms: this.u, depthTest: false, vert: 'in float id; out float f; void main(){ f = id; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(420. / -mv.z, 2., 26.) * (.75 + .35 * sin(uTime * 9. - id * 40.)); }',
-      frag: 'in float f; uniform float uA; uniform vec3 uC; void main(){ float r = length(gl_PointCoord - .5) * 2.; float a = smoothstep(1., .55, r) * uA; if (a < .01) discard; outColor = vec4(uC, a); }' }));
+    this.u = { uA: { value: 0 }, uS: { value: 1 } };
+    const m = preserveDepth(mat({ uniforms: this.u, depthTest: false, vert: 'in float id; uniform float uS; out float f; void main(){ f = id; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(560. / -mv.z, 4., 30.) * uS * (.8 + .3 * sin(uTime * 9. - id * 40.)); }',
+      // Vermilion on a rim of paper by day, gold by night: legible over anything.
+      frag: 'in float f; uniform float uA; void main(){ float r = length(gl_PointCoord - .5) * 2.; float a = smoothstep(1., .8, r) * uA; if (a < .01) discard; outColor = vec4(mix(uPaper, mix(vec3(.88, .13, .05), vec3(1.6, 1.2, .5), uNight), smoothstep(.74, .6, r)), a); }' }));
     this.mesh = new THREE.Points(g, m); this.mesh.frustumCulled = false; this.mesh.renderOrder = 29; parent.add(this.mesh);
     this.a = 0;
   }
